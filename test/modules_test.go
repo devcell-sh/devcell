@@ -188,6 +188,9 @@ func TestModules2_DevStackHasOnlySeedBinaries(t *testing.T) {
 // Skips: variant without nix volume.
 // Cleanup: removes the volume after the test.
 func TestModules2_FreshVolumeStartsCleanly(t *testing.T) {
+	if testing.Short() {
+		t.Skip("short: requires pre-built image")
+	}
 	if !hasNixVolume() {
 		t.Skip("nix volume variant only")
 	}

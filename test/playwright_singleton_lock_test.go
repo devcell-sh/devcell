@@ -28,12 +28,12 @@ import (
 	"testing"
 )
 
-// TestMcp_ChromiumSingletonSweep_HelperPresent_DIMM222 — basic wiring check:
+// TestChromium_SingletonSweep_HelperPresent_DIMM222 — basic wiring check:
 // the chromium-singleton-sweep nix-store binary must be referenced (and thus
 // reachable on the image's filesystem) from the patchright-mcp-cell wrapper.
 // If a future refactor accidentally drops the call, this catches it before
 // the per-behavior tests run.
-func TestMcp_ChromiumSingletonSweep_HelperPresent_DIMM222(t *testing.T) {
+func TestChromium_SingletonSweep_HelperPresent_DIMM222(t *testing.T) {
 	t.Parallel()
 	c := startEnvContainer(t)
 	out, code := containerExec(t, c, []string{"sh", "-c",
@@ -44,11 +44,11 @@ func TestMcp_ChromiumSingletonSweep_HelperPresent_DIMM222(t *testing.T) {
 	t.Logf("PASS: wrapper references chromium-singleton-sweep (%s matches)", strings.TrimSpace(out))
 }
 
-// TestMcp_ChromiumSingletonSweep_RemovesStaleTriple_DIMM222 — plant the
+// TestChromium_SingletonSweep_RemovesStaleTriple_DIMM222 — plant the
 // triple as a stale set (dead PID), run the sweep directly, assert all
 // three files are removed and the orphan /tmp/.org.chromium.Chromium.* dir
 // referenced by the SingletonSocket symlink is also cleaned.
-func TestMcp_ChromiumSingletonSweep_RemovesStaleTriple_DIMM222(t *testing.T) {
+func TestChromium_SingletonSweep_RemovesStaleTriple_DIMM222(t *testing.T) {
 	t.Parallel()
 	c := startEnvContainer(t)
 
@@ -104,7 +104,7 @@ echo "orphan-after: $(ls -la $ORPHAN 2>&1 || echo '  (removed)')"
 	}
 }
 
-// TestMcp_ChromiumSingletonSweep_PreservesLiveChromeLock_DIMM222 — plant a
+// TestChromium_SingletonSweep_PreservesLiveChromeLock_DIMM222 — plant a
 // lock whose recorded PID is our own (so kill -0 succeeds), then masquerade
 // the comm by binding the test bash process as the "chrome" check target.
 // Since the sweep reads /proc/<pid>/comm and our shell's comm is "bash"
@@ -114,7 +114,7 @@ echo "orphan-after: $(ls -la $ORPHAN 2>&1 || echo '  (removed)')"
 //
 // Without this test, a regression that removes the "comm matches chrome"
 // guard would silently destroy live chromium state.
-func TestMcp_ChromiumSingletonSweep_PreservesLiveChromeLock_DIMM222(t *testing.T) {
+func TestChromium_SingletonSweep_PreservesLiveChromeLock_DIMM222(t *testing.T) {
 	t.Parallel()
 	c := startEnvContainer(t)
 
