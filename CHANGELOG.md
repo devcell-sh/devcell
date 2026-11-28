@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-28
+
+### Added
+
+- `[docker] network_mode` to override the container network (e.g. `"host"`, `"none"`, or a named network) — a cell can join the host network instead of the devcell-managed bridge
+- `[docker] devices` for extra `--device` flags (e.g. `["/dev/dri", "virtio/gpu=all"]`) — GPUs and other host devices can be passed through without privileged mode; values are unioned across global and project config and deduplicated against hardcoded devices
+
+### Changed
+
+- Solitary policy denies host network mode; proxy validation rejects `network_mode` when the proxy is active; `cell run` summary lists the override as ignored under solitary policy
+- `network_mode` feeds config hash and drift detection — changing it prompts a cell restart
+
 ## [0.16.0] - 2026-11-19
 
 ### Added
