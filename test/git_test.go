@@ -10,6 +10,7 @@ import (
 // TestGit_CommitUsesEnvIdentity starts a container with explicit git env vars,
 // creates a commit, and verifies git log shows the configured identity.
 func TestGit_CommitUsesEnvIdentity(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -63,6 +64,7 @@ func TestGit_CommitUsesEnvIdentity(t *testing.T) {
 // TestGit_CommitUsesGitConfig verifies that when no GIT_* env vars are set,
 // git reads identity from ~/.config/git/config inside the container.
 func TestGit_CommitUsesGitConfig(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}

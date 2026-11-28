@@ -26,6 +26,7 @@ import (
 //
 // Long test: requires Docker + network. Skipped under -short.
 func TestColdRun_BaseStack(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("long: build+run against a fresh volume (~minutes); drop -short to enable")
 	}

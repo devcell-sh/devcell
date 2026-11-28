@@ -24,6 +24,7 @@ import (
 // The assertion is path-based (WHERE jq resolves), not version-based.
 // PATH precedence: ad-hoc > project-flake > baked.
 func TestProjectFlake_OverridesBakedPackage(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("long: installs nix packages from project flake")
 	}

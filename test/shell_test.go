@@ -10,6 +10,7 @@ import (
 // TestShell_StarshipConfigExists verifies the home-manager-generated config
 // is present and contains the expected unicode character symbol.
 func TestShell_StarshipConfigExists(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -40,6 +41,7 @@ func TestShell_StarshipConfigExists(t *testing.T) {
 // TestShell_StarshipPromptRenders runs `starship prompt` directly and verifies
 // the rendered output contains the configured unicode symbols.
 func TestShell_StarshipPromptRenders(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -60,6 +62,7 @@ func TestShell_StarshipPromptRenders(t *testing.T) {
 // TestShell_ZshStarshipIntegration verifies the complete integration chain:
 // zsh sources .zshrc -> starship init is evaluated -> starship prompt renders.
 func TestShell_ZshStarshipIntegration(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -81,6 +84,7 @@ func TestShell_ZshStarshipIntegration(t *testing.T) {
 
 // TestShell_ZshAutosuggestions verifies the zsh-autosuggestions plugin is loaded.
 func TestShell_ZshAutosuggestions(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -97,6 +101,7 @@ func TestShell_ZshAutosuggestions(t *testing.T) {
 
 // TestShell_ZshSyntaxHighlighting verifies the syntax-highlighting plugin is loaded.
 func TestShell_ZshSyntaxHighlighting(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}

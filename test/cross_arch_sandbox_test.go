@@ -16,6 +16,7 @@ import (
 // with sandbox=false, nix still applies a seccomp filter unless
 // filter-syscalls=false is also set.
 func TestCrossArch_NixSeccompDisabled(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("long: requires Docker + QEMU binfmt for cross-arch emulation")
 	}

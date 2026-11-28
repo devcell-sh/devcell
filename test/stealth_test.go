@@ -427,6 +427,7 @@ type stealthReport struct {
 // --- the test ---
 
 func TestStealth(t *testing.T) {
+	t.Parallel()
 	c := startStealthCell(t)
 
 	const (

@@ -22,6 +22,7 @@ import (
 // surface (root login shells go through the base image's /etc/profile and
 // are not provisioned by the entrypoint).
 func TestMise_DeclaredToolsOnPATH(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping L2 in -short mode")
 	}
@@ -50,6 +51,7 @@ func TestMise_DeclaredToolsOnPATH(t *testing.T) {
 // that was silently re-downloaded into the user data dir would resolve too,
 // but without the tag.
 func TestMise_SharedInstalls_DeclaredToolsShared(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping L2 in -short mode")
 	}
@@ -82,6 +84,7 @@ func TestMise_SharedInstalls_DeclaredToolsShared(t *testing.T) {
 // opentofu shims silently missing pre-fix). Named explicitly so future
 // readers can grep for the regression.
 func TestMise_TerraformAndOpentofuOnPATH(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping L2 in -short mode")
 	}
@@ -107,6 +110,7 @@ func TestMise_TerraformAndOpentofuOnPATH(t *testing.T) {
 //  3. the missing version auto-installs (exec_auto_install defaults to true)
 //     into the USER layer — never into the read-only shared dir
 func TestMise_Layering_LocalToolVersionsOverridesShared(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping L2 in -short mode")
 	}
@@ -159,6 +163,7 @@ func TestMise_Layering_LocalToolVersionsOverridesShared(t *testing.T) {
 // design symlinked every baked version into $HOME (dangling-link hazard on
 // image rebuilds, CELL-75); the shared-installs design must not.
 func TestMise_SharedInstalls_NoUserCopies(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping L2 in -short mode")
 	}
@@ -183,6 +188,7 @@ func TestMise_SharedInstalls_NoUserCopies(t *testing.T) {
 
 // TestMise_DataDir -- the host user's MISE_DATA_DIR must be ~/.local/share/mise, not /opt/mise.
 func TestMise_DataDir(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	out, code := asUser(t, c, "echo $MISE_DATA_DIR")
@@ -200,6 +206,7 @@ func TestMise_DataDir(t *testing.T) {
 
 // TestMise_NodeViaUserShims -- node must be reachable through ~/.local/share/mise/shims.
 func TestMise_NodeViaUserShims(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	// Shim must live in ~/.local/share/mise/shims, not /opt/mise/shims.
@@ -227,6 +234,7 @@ func TestMise_NodeViaUserShims(t *testing.T) {
 // TestMise_UserInstallPreserved -- setup_mise_home must not overwrite a real dir
 // with a symlink (user-installed version must be preserved).
 func TestMise_UserInstallPreserved(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	// Create a fake "user-installed" real directory for a non-existent version.
@@ -273,6 +281,7 @@ func TestMise_UserInstallPreserved(t *testing.T) {
 // TestMise_DanglingSymlinkCleaned -- dangling symlinks in ~/.local/share/mise/installs/
 // must be removed by setup_mise_home.
 func TestMise_DanglingSymlinkCleaned(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	// Inject a dangling symlink pointing to a non-existent /opt/mise path.
@@ -312,6 +321,7 @@ func TestMise_DanglingSymlinkCleaned(t *testing.T) {
 // TestNixRuntime_NodeIsMiseShim verifies node resolves to a mise shim path,
 // not a nix profile binary. The build bakes shims at /opt/devcell/.local/share/mise/shims/.
 func TestNixRuntime_NodeIsMiseShim(t *testing.T) {
+	t.Parallel()
 	if !hasNixVolume() {
 		t.Skip("nix volume variant only")
 	}
@@ -334,6 +344,7 @@ func TestNixRuntime_NodeIsMiseShim(t *testing.T) {
 // TestNixRuntime_NodeVersion verifies node --version matches the declared
 // mise config version (24.13.1 from nixhome/modules/node.nix).
 func TestNixRuntime_NodeVersion(t *testing.T) {
+	t.Parallel()
 	if !hasNixVolume() {
 		t.Skip("nix volume variant only")
 	}
@@ -356,6 +367,7 @@ func TestNixRuntime_NodeVersion(t *testing.T) {
 // TestNixRuntime_AllDeclaredTools verifies all mise-declared tools are installed
 // (no "(missing)" in mise ls output).
 func TestNixRuntime_AllDeclaredTools(t *testing.T) {
+	t.Parallel()
 	if !hasNixVolume() {
 		t.Skip("nix volume variant only")
 	}
@@ -378,6 +390,7 @@ func TestNixRuntime_AllDeclaredTools(t *testing.T) {
 // TestMise_NoAsdfEnvVarsLeaked -- no ASDF_* environment variables should be
 // present in the container after migration to mise.
 func TestMise_NoAsdfEnvVarsLeaked(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	out, code := asUser(t, c, "env | grep ^ASDF_ || true")
@@ -395,6 +408,7 @@ func TestMise_NoAsdfEnvVarsLeaked(t *testing.T) {
 // TestMise_GlobalConfigEnvVar -- MISE_GLOBAL_CONFIG_FILE must point to a valid
 // nix store path, not a file in $HOME.
 func TestMise_GlobalConfigEnvVar(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	out, code := asUser(t, c, "echo $MISE_GLOBAL_CONFIG_FILE")
@@ -417,6 +431,7 @@ func TestMise_GlobalConfigEnvVar(t *testing.T) {
 // TestMise_DefaultNpmPackagesEnvVar -- MISE_NODE_DEFAULT_PACKAGES_FILE must point
 // to a valid nix store path.
 func TestMise_DefaultNpmPackagesEnvVar(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	out, code := asUser(t, c, "echo $MISE_NODE_DEFAULT_PACKAGES_FILE")
@@ -438,6 +453,7 @@ func TestMise_DefaultNpmPackagesEnvVar(t *testing.T) {
 
 // TestMise_NpmToolsAvailable -- npm-installed tools from /opt/npm-tools must work.
 func TestMise_NpmToolsAvailable(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	// npm itself must be available
@@ -502,6 +518,7 @@ func declaredMiseTools(t *testing.T) []string {
 // `# devcell.mise.tools.python = ...` and tests then demanded a python
 // shim that didn't exist in the image's bake step.
 func TestMise_DeclaredMiseToolsParser_SkipsCommented(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name      string
 		input     string

@@ -10,6 +10,7 @@ import (
 // TestPersistentHome_NixConf verifies that nix.conf is present in $HOME even
 // when an empty .config/nix/ dir already exists from a previous container.
 func TestPersistentHome_NixConf(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -31,6 +32,7 @@ func TestPersistentHome_NixConf(t *testing.T) {
 // TestPersistentHome_ToolVersions verifies that .tool-versions in $HOME is a
 // valid plain file (not a dangling symlink to a GC'd nix store path).
 func TestPersistentHome_ToolVersions(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -63,6 +65,7 @@ func TestPersistentHome_ToolVersions(t *testing.T) {
 // TestPersistentHome_MiseConfig verifies that mise can read its global config
 // despite a stale config.toml symlink in $HOME.
 func TestPersistentHome_MiseConfig(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -95,6 +98,7 @@ func TestPersistentHome_MiseConfig(t *testing.T) {
 
 // TestPersistentHome_NoDanglingSymlinks is the catch-all persistence bug detector.
 func TestPersistentHome_NoDanglingSymlinks(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -127,6 +131,7 @@ func TestPersistentHome_NoDanglingSymlinks(t *testing.T) {
 // TestPersistentHome_FontConfig verifies fontconfig files are valid after
 // entrypoint runs with stale $HOME.
 func TestPersistentHome_FontConfig(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -157,6 +162,7 @@ func TestPersistentHome_FontConfig(t *testing.T) {
 // TestPersistentHome_StarshipConfig verifies starship config is accessible
 // regardless of stale $HOME state.
 func TestPersistentHome_StarshipConfig(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}

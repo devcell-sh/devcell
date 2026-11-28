@@ -16,6 +16,7 @@ import (
 // Regression: generateNixLdPath activation ran after writeBoundary but before
 // linkGeneration, scanning the old/empty profile generation instead of the current one.
 func TestEnv_NixLdLibs(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	// The directory must exist and contain .so files.
@@ -57,6 +58,7 @@ func TestEnv_NixLdLibs(t *testing.T) {
 // TestEnv_NixLdLibraryPathSession -- the host user's NIX_LD_LIBRARY_PATH must
 // point at the merged .nix-ld-libs/ directory.
 func TestEnv_NixLdLibraryPathSession(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	out, code := asUser(t, c, "echo $NIX_LD_LIBRARY_PATH")
@@ -73,6 +75,7 @@ func TestEnv_NixLdLibraryPathSession(t *testing.T) {
 
 // TestEnv_NixProfilePath -- /opt/devcell must exist and contain a .nix-profile.
 func TestEnv_NixProfilePath(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	for _, path := range []string{
@@ -91,6 +94,7 @@ func TestEnv_NixProfilePath(t *testing.T) {
 
 // TestEnv_NixProfile -- home-manager native profile path must resolve.
 func TestEnv_NixProfile(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 	out, code := containerExec(t, c, []string{"readlink", "-f", "/opt/devcell/.local/state/nix/profiles/profile"})
 	if code != 0 || !strings.Contains(out, "/nix/store/") {
@@ -101,6 +105,7 @@ func TestEnv_NixProfile(t *testing.T) {
 
 // TestEnv_SessionIdentity -- $HOME and $USER must match HOST_USER.
 func TestEnv_SessionIdentity(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	expectedHome := "/home/" + hostUser
@@ -127,6 +132,7 @@ func TestEnv_SessionIdentity(t *testing.T) {
 
 // TestEnv_WritePaths -- GOPATH and home must be writable by the host user.
 func TestEnv_WritePaths(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	// GOPATH must not be inside /opt/devcell.
@@ -182,6 +188,7 @@ func TestEnv_WritePaths(t *testing.T) {
 // and codex (CELL-136) moved to nix; neither variant creates them anymore, so they're
 // no longer part of the contract.
 func TestEnv_BasePermissions(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	dirs := []string{
@@ -211,6 +218,7 @@ func TestEnv_BasePermissions(t *testing.T) {
 // /etc/devcell/metadata.json (the canonical source per CELL-139).
 // metadata.json is staged by the nix build (internal/scaffold).
 func TestEnv_ImageVersionStamps(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	out, code := containerExec(t, c, []string{"cat", "/etc/devcell/metadata.json"})
@@ -238,6 +246,7 @@ func TestEnv_ImageVersionStamps(t *testing.T) {
 
 // TestEnv_StartupTime -- container must reach ready state within budget.
 func TestEnv_StartupTime(t *testing.T) {
+	t.Parallel()
 	const budgetSeconds = 10 // generous -- tighten after refactor confirmed
 
 	start := time.Now()

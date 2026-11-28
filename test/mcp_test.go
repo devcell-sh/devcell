@@ -153,6 +153,7 @@ finally:
 // $USER_WORKING_DIR/.env and resolves values from the container environment.
 // Only keys present in .env are forwarded — other container env vars are not exposed.
 func TestMcp_PlaywrightSecretsFromDotEnv(t *testing.T) {
+	t.Parallel()
 	c := startContainer(t, map[string]string{
 		"APP_NAME":         "test",
 		"HOST_USER":        hostUser,
@@ -216,6 +217,7 @@ func TestMcp_PlaywrightSecretsFromDotEnv(t *testing.T) {
 //     initialize → browser_navigate → browser_snapshot → browser_fill_form (secret names) → browser_click.
 //  5. Assert /tmp/form-output.txt contains the real secret values (not the names).
 func TestMcp_PlaywrightE2EFormSecrets(t *testing.T) {
+	t.Parallel()
 	const (
 		testUsername = "alice"
 		testPassword = "s3cr3t123"
@@ -329,6 +331,7 @@ func TestMcp_PlaywrightE2EFormSecrets(t *testing.T) {
 // The JS test launches Patchright directly with the same config as MCP and
 // checks CreepJS, Sannysoft, and a self-hosted probe page.
 func TestMcp_PatchrightUndetected(t *testing.T) {
+	t.Parallel()
 	c := startContainer(t, map[string]string{
 		"HOST_USER":        hostUser,
 		"APP_NAME":         "test",
@@ -386,6 +389,7 @@ func TestMcp_PatchrightUndetected(t *testing.T) {
 // /nix/var/nix/profiles/per-user/root/profile/bin/mise, not the hardcoded
 // /opt/devcell/.local/state/nix/profiles/profile/bin/mise.
 func TestNixEntrypoint_MiseFound(t *testing.T) {
+	t.Parallel()
 	if !hasNixVolume() {
 		t.Skip("nix volume variant only")
 	}
@@ -412,6 +416,7 @@ func TestNixEntrypoint_MiseFound(t *testing.T) {
 // TestNixEntrypoint_LocaleWorks verifies LC_ALL=en_US.UTF-8 doesn't warn about
 // missing locale with the nix volume.
 func TestNixEntrypoint_LocaleWorks(t *testing.T) {
+	t.Parallel()
 	if !hasNixVolume() {
 		t.Skip("nix volume variant only")
 	}
@@ -434,6 +439,7 @@ func TestNixEntrypoint_LocaleWorks(t *testing.T) {
 // dir has only conf.d/), so fc-list fails with "Cannot load default config file"
 // and no app can resolve any font (PT Sans et al).
 func TestNixEntrypoint_FontconfigResolvesFonts(t *testing.T) {
+	t.Parallel()
 	if !hasNixVolume() {
 		t.Skip("nix volume variant only")
 	}
@@ -458,6 +464,7 @@ func TestNixEntrypoint_FontconfigResolvesFonts(t *testing.T) {
 // the wrapper must NOT pass --isolated (crashes patchright 0.0.68). It should use
 // --user-data-dir + --storage-state instead.
 func TestMcp_PatchrightNoIsolatedWithStorageState(t *testing.T) {
+	t.Parallel()
 	c := startContainer(t, map[string]string{
 		"APP_NAME":  "test",
 		"HOST_USER": hostUser,
@@ -519,6 +526,7 @@ CURL
 // TestMcp_ClaudeJsonBackupOnMerge — when ~/.claude.json pre-exists and backupBeforeMerge=true,
 // a timestamped backup must be created before the merge overwrites the file.
 func TestMcp_ClaudeJsonBackupOnMerge(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	// Confirm the staging file declares backupBeforeMerge=true.

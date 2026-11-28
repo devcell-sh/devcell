@@ -34,6 +34,7 @@ import (
 // If a future refactor accidentally drops the call, this catches it before
 // the per-behavior tests run.
 func TestMcp_ChromiumSingletonSweep_HelperPresent_DIMM222(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 	out, code := containerExec(t, c, []string{"sh", "-c",
 		"cat $(command -v patchright-mcp-cell) | grep -c chromium-singleton-sweep"})
@@ -48,6 +49,7 @@ func TestMcp_ChromiumSingletonSweep_HelperPresent_DIMM222(t *testing.T) {
 // three files are removed and the orphan /tmp/.org.chromium.Chromium.* dir
 // referenced by the SingletonSocket symlink is also cleaned.
 func TestMcp_ChromiumSingletonSweep_RemovesStaleTriple_DIMM222(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	setupScript := `set -e
@@ -113,6 +115,7 @@ echo "orphan-after: $(ls -la $ORPHAN 2>&1 || echo '  (removed)')"
 // Without this test, a regression that removes the "comm matches chrome"
 // guard would silently destroy live chromium state.
 func TestMcp_ChromiumSingletonSweep_PreservesLiveChromeLock_DIMM222(t *testing.T) {
+	t.Parallel()
 	c := startEnvContainer(t)
 
 	setupScript := `set -e

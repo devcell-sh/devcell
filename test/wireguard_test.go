@@ -142,6 +142,7 @@ func requireWgQuick(t *testing.T, img string) {
 // TestWireguard_PTExitIP verifies WireGuard tunnel exits with a Portuguese IP.
 // Requires: WG_PRIVATE_KEY env var, image with wg-quick installed.
 func TestWireguard_PTExitIP(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -214,6 +215,7 @@ func wgRandomKey(t *testing.T) string {
 //
 // No live peer is needed: the interface comes up without a handshake.
 func TestWireguard_PresharedKeyApplied(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -291,6 +293,7 @@ func TestWireguard_PresharedKeyApplied(t *testing.T) {
 // TestWireguard_MissingKey verifies the entrypoint fails with a clear error
 // when DEVCELL_WG_ENABLED=1 but WG_PRIVATE_KEY is not set.
 func TestWireguard_MissingKey(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -328,6 +331,7 @@ func TestWireguard_MissingKey(t *testing.T) {
 // TestWireguard_Disabled verifies that without wireguard, the container
 // does NOT exit through a PT IP.
 func TestWireguard_Disabled(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}
@@ -375,6 +379,7 @@ func TestWireguard_Disabled(t *testing.T) {
 // Uses random keys and an unreachable endpoint — the tunnel cannot handshake,
 // which is expected. The test verifies wiring, not connectivity.
 func TestWireguard_S6ServiceWiring(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping in short mode")
 	}

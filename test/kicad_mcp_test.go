@@ -15,6 +15,7 @@ import (
 )
 
 func TestKicad_Mcp(t *testing.T) {
+	t.Parallel()
 	c := startContainer(t, map[string]string{"HOST_USER": hostUser})
 
 	// ── 1. Binary on PATH ─────────────────────────────────────────────────────

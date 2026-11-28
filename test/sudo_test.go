@@ -34,6 +34,7 @@ import (
 // sudoers plugin proceeds to its policy check, sees NOPASSWD:ALL for the
 // host user, and runs the command.
 func TestSudo_WorksInFreshCell(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping L2 in -short mode")
 	}
@@ -52,6 +53,7 @@ func TestSudo_WorksInFreshCell(t *testing.T) {
 // pre-CELL-86 error message no longer appears anywhere in sudo's output.
 // Catches regressions where the stub is present but malformed.
 func TestSudo_NoPamInitErrorOnPlainSudo(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping L2 in -short mode")
 	}
@@ -80,6 +82,7 @@ func TestSudo_NoPamInitErrorOnPlainSudo(t *testing.T) {
 // "sudo nix profile add" round-trip is covered by TestSudo_NixInstallHtop
 // below, which needs network access.
 func TestSudo_PreservesNixEnv(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("skipping L2 in -short mode")
 	}
@@ -106,6 +109,7 @@ func TestSudo_PreservesNixEnv(t *testing.T) {
 // proves they are SUFFICIENT for the real-world "install a package" UX.
 // Fetches from cache.nixos.org (10-30s, depending on cache state).
 func TestSudo_NixInstallHtop(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("needs network: installs htop from cache.nixos.org")
 	}
@@ -158,6 +162,7 @@ func TestSudo_NixInstallHtop(t *testing.T) {
 // even when the setuid bit is missing entirely — only an unprivileged caller
 // actually exercises the wrapper.
 func TestSudo_SessionUserCanEscalate(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("long: starts a container (may build an image); run without -short or set DEVCELL_TEST_IMAGE")
 	}

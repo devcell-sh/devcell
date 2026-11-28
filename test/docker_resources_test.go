@@ -46,6 +46,7 @@ func startAlpineWithLimits(t *testing.T, flags ...string) string {
 }
 
 func TestDockerResources_DefaultLimits(t *testing.T) {
+	t.Parallel()
 	cid := startAlpineWithLimits(t,
 		"--memory=4g",
 		"--cpus=2",
@@ -73,6 +74,7 @@ func TestDockerResources_DefaultLimits(t *testing.T) {
 }
 
 func TestDockerResources_OverriddenLimits(t *testing.T) {
+	t.Parallel()
 	cid := startAlpineWithLimits(t,
 		"--memory=8g",
 		"--cpus=4",
@@ -97,6 +99,7 @@ func TestDockerResources_OverriddenLimits(t *testing.T) {
 }
 
 func TestDockerResources_Uncapped(t *testing.T) {
+	t.Parallel()
 	// No --memory or --cpus flags → Docker applies no limits (values = 0)
 	cid := startAlpineWithLimits(t, "--shm-size=1g")
 	hc := dockerInspectHostConfig(t, cid)
@@ -116,6 +119,7 @@ func TestDockerResources_Uncapped(t *testing.T) {
 // produces the expected resource constraints when fed to Docker. This is the
 // end-to-end seam: cfg → BuildArgv → docker run → docker inspect.
 func TestDockerResources_BuildArgvRoundtrip(t *testing.T) {
+	t.Parallel()
 	t.Setenv("DEVCELL_DOCKER_MEM_LIMIT", "")
 	t.Setenv("DEVCELL_DOCKER_CPU_LIMIT", "")
 	t.Setenv("DEVCELL_DOCKER_SHM_SIZE", "")
