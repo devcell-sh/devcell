@@ -205,84 +205,31 @@ jobs:
         run: task nix-cache:publish
 
   docker-test:
-    name: Docker Test (${{ matrix.arch }})
+    name: Docker Test (${{ matrix.bucket }})
     needs: docker-build
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: amd64
+          # Short bucket: all tests that use pre-built images. Runs with
+          # -short so long tests (image builders) skip themselves. The
+          # t.Parallel() marks on safe tests keep both cores busy.
+          - bucket: short
+            task_target: "test:short"
+            timeout: 25
+          # Long bucket: tests that build their own images (cold run,
+          # examples, modules). Isolated so they don't starve short tests.
+          - bucket: long
+            task_target: "test:long"
+            timeout: 65
+          # Network bucket: multi-container topologies (egress proxy,
+          # solitary mode, wireguard) that create Docker networks and
+          # sidecars. Separated to avoid port/network collisions.
+          - bucket: network
+            task_target: "test:network"
+            timeout: 25
     runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Set lowercase image name
-        run: echo "IMAGE_NAME_LC=${IMAGE_NAME,,}" >> $GITHUB_ENV
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-
-      - name: Install go-task
-        uses: arduino/setup-task@v2
-        with:
-          version: 3.x
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      # Build cell so we can use `devcell nix-store pull` below — same
-      # binary docker-build's publish step uses, so any encoding
-      # divergence between push and pull is structurally impossible.
-      - name: Build devcell binary
-        run: task cell:build
-
-      - name: Hydrate /nix volume from GHCR cache
-        run: |
-          HASH=${{ github.sha }}
-          ./bin/devdevcell nix-store pull \
-            --image "${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:nix-cache-${{ matrix.arch }}-${HASH}" \
-            --fallback "${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:nix-cache-${{ matrix.arch }}-latest" \
-            --volume "devcell-nix-store-${{ matrix.arch }}" \
-          || echo "WARN: cache pull failed, tests will use empty volume"
-
-      - name: Pull test images (base + ultimate)
-        run: |
-          docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-${{ matrix.arch }}-base
-          docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-${{ matrix.arch }}-ultimate
-
-      - name: Run container tests
-        # Both `DEVCELL_USER_IMAGE` and `DEVCELL_TEST_IMAGE` point at the
-        # ultimate image (every module + tool baked in) so module-aware tests
-        # (kicad, plex, gui) find what they need. `DEVCELL_TEST_BASE_IMAGE`
-        # points at the smaller base image for entrypoint-only tests
-        # (TestEntrypoint_DebugTimestamps etc.). Setting `DEVCELL_USER_IMAGE`
-        # works because UserImageTag() uses DEVCELL_USER_IMAGE as-is.
-        # `DEVCELL_NIX_VOLUME` points cell at the per-arch volume we just
-        # hydrated from the GHCR cache, so `cell shell` / `cell claude` skip
-        # the lazy-build path entirely instead of falling back to the
-        # default-named volume (which would be empty).
-        env:
-          DEVCELL_NIX_VOLUME: devcell-nix-store-${{ matrix.arch }}
-          DEVCELL_TEST_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-${{ matrix.arch }}-ultimate
-          DEVCELL_USER_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-${{ matrix.arch }}-ultimate
-          DEVCELL_TEST_BASE_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-${{ matrix.arch }}-base
-          DEVCELL_TEST_PROJECT_DIR: ${{ runner.temp }}/devcell-test
-          MCP_SECRET_TEST_PASSWORD: fake-secret-ci-value
-          MCP_SECRET_GITHUB_TOKEN: fake-token-ci-value
-        run: go test -v -timeout 2400s ./test/...
-
-  examples-test:
-    name: E2E (Examples)
-    needs: docker-build
-    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.timeout }}
     steps:
       - uses: actions/checkout@v5
 
@@ -317,13 +264,24 @@ jobs:
           ./bin/devdevcell nix-store pull \
             --image "${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:nix-cache-amd64-${HASH}" \
             --fallback "${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:nix-cache-amd64-latest" \
-            --volume "devcell-nix-store" \
-          || echo "WARN: cache pull failed, examples will build from scratch"
+            --volume "devcell-nix-store-amd64" \
+          || echo "WARN: cache pull failed, tests will use empty volume"
 
-      - name: Run examples E2E tests
+      - name: Pull test images (base + ultimate)
+        run: |
+          docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-amd64-base
+          docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-amd64-ultimate
+
+      - name: Run container tests
         env:
+          DEVCELL_NIX_VOLUME: devcell-nix-store-amd64
+          DEVCELL_TEST_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-amd64-ultimate
+          DEVCELL_USER_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-amd64-ultimate
+          DEVCELL_TEST_BASE_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:v0.0.0-amd64-base
           DEVCELL_TEST_PROJECT_DIR: ${{ runner.temp }}/devcell-test
-        run: go test -v -timeout 5400s -run 'TestExamples' ./test/...
+          MCP_SECRET_TEST_PASSWORD: fake-secret-ci-value
+          MCP_SECRET_GITHUB_TOKEN: fake-token-ci-value
+        run: task ${{ matrix.task_target }}
 
   docker-manifest:
     name: Docker Manifests

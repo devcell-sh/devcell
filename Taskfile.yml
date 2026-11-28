@@ -354,6 +354,33 @@ tasks:
     env:
       DOCKER_HOST: '{{.DOCKER_SOCK}}'
 
+  test:short:
+    desc: Container tests that use pre-built images (skips long image-building tests)
+    silent: true
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go test -v -short -timeout 1200s ./test/... {{.CLI_ARGS}}
+    env:
+      DOCKER_HOST: '{{.DOCKER_SOCK}}'
+
+  test:long:
+    desc: Long container tests that build their own images (cold run, examples, modules)
+    silent: true
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go test -v -run 'TestColdRun|TestExamples_E2E|TestModules2_Long' -timeout 3600s ./test/... {{.CLI_ARGS}}
+    env:
+      DOCKER_HOST: '{{.DOCKER_SOCK}}'
+
+  test:network:
+    desc: Multi-container network tests (egress proxy, solitary mode, wireguard)
+    silent: true
+    dir: "{{.TASKFILE_DIR}}"
+    cmds:
+      - go test -v -run 'TestNetwork|TestSolitary|TestGateway|TestSquidProxy|TestWireguard' -timeout 1200s ./test/... {{.CLI_ARGS}}
+    env:
+      DOCKER_HOST: '{{.DOCKER_SOCK}}'
+
   test:tart:
     desc: "Host-side diagnostics for the tart (--os macos) path: env, flake metadata, aarch64-darwin platform preflight. Artifacts → test/results/"
     platforms: [darwin]
