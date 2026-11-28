@@ -27,6 +27,7 @@ type DockerPolicy interface {
 	DenyWireguard() bool
 	DenyKVM() bool
 	DenyTUN() bool
+	DenyHostNetwork() bool
 }
 
 // VMPolicy extends Policy with hypervisor-specific isolation controls.
@@ -63,6 +64,7 @@ func (openPolicy) DenyInheritEnv() bool          { return false }
 func (openPolicy) DenyWireguard() bool           { return false }
 func (openPolicy) DenyKVM() bool                 { return false }
 func (openPolicy) DenyTUN() bool                 { return false }
+func (openPolicy) DenyHostNetwork() bool         { return false }
 
 // VMPolicy
 func (openPolicy) RestrictNetwork() bool  { return false }
@@ -137,6 +139,7 @@ func (solitaryPolicy) DenyInheritEnv() bool          { return false }
 func (solitaryPolicy) DenyWireguard() bool           { return true }
 func (solitaryPolicy) DenyKVM() bool                 { return true }
 func (solitaryPolicy) DenyTUN() bool                 { return true }
+func (solitaryPolicy) DenyHostNetwork() bool         { return true }
 
 // VMPolicy
 func (solitaryPolicy) RestrictNetwork() bool  { return true }

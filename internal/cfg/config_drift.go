@@ -44,6 +44,7 @@ func ConfigDrift(old, new CellConfig) string {
 	}
 
 	if old.Docker.Privileged != new.Docker.Privileged ||
+		old.Docker.NetworkMode != new.Docker.NetworkMode ||
 		old.Docker.MemLimit != new.Docker.MemLimit ||
 		old.Docker.CPULimit != new.Docker.CPULimit ||
 		old.Docker.ShmSize != new.Docker.ShmSize ||

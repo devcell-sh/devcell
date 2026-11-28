@@ -43,6 +43,7 @@ func ConfigHash(c CellConfig) string {
 
 	// Docker runtime settings
 	fmt.Fprintf(h, "privileged=%v\n", c.Docker.Privileged)
+	fmt.Fprintf(h, "network_mode=%s\n", c.Docker.NetworkMode)
 	for _, cap := range c.Docker.CapAdd {
 		fmt.Fprintf(h, "cap=%s\n", cap)
 	}

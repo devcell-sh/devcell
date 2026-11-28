@@ -962,11 +962,13 @@ func (s StealthSection) ResolvedUserAgent() string {
 // DockerSection holds [docker] config for runtime container resource limits.
 // Values follow the same env > toml > default resolution chain as other sections.
 type DockerSection struct {
-	Privileged bool     `toml:"privileged"` // run container with --privileged; default: false
-	CapAdd     []string `toml:"cap_add"`    // extra Linux capabilities (e.g. ["SYS_ADMIN"]); default: none
-	MemLimit   string   `toml:"mem_limit"`  // docker --memory ceiling (e.g. "4g"); "0" = uncapped; env: DEVCELL_DOCKER_MEM_LIMIT
-	CPULimit   string   `toml:"cpu_limit"`  // docker --cpus quota (e.g. "2"); "0" = no quota; env: DEVCELL_DOCKER_CPU_LIMIT
-	ShmSize    string   `toml:"shm_size"`   // docker --shm-size (e.g. "1g"); env: DEVCELL_DOCKER_SHM_SIZE
+	Privileged  bool     `toml:"privileged"`    // run container with --privileged; default: false
+	CapAdd      []string `toml:"cap_add"`       // extra Linux capabilities (e.g. ["SYS_ADMIN"]); default: none
+	NetworkMode string   `toml:"network_mode"`  // docker --network value ("host", "none", or named); default: devcell-managed bridge
+	MemLimit    string   `toml:"mem_limit"`     // docker --memory ceiling (e.g. "4g"); "0" = uncapped; env: DEVCELL_DOCKER_MEM_LIMIT
+	CPULimit    string   `toml:"cpu_limit"`     // docker --cpus quota (e.g. "2"); "0" = no quota; env: DEVCELL_DOCKER_CPU_LIMIT
+	ShmSize     string   `toml:"shm_size"`      // docker --shm-size (e.g. "1g"); env: DEVCELL_DOCKER_SHM_SIZE
+	Devices     []string `toml:"devices"`       // extra --device flags (e.g. ["/dev/dri", "virtio/gpu=all"])
 }
 
 // ResolvedMemLimit returns the effective memory limit: env > toml > default "4g".
@@ -1703,6 +1705,9 @@ func Merge(global, project CellConfig) CellConfig {
 	if len(project.Docker.CapAdd) > 0 {
 		out.Docker.CapAdd = unionDedupStrings(global.Docker.CapAdd, project.Docker.CapAdd)
 	}
+	if project.Docker.NetworkMode != "" {
+		out.Docker.NetworkMode = project.Docker.NetworkMode
+	}
 	if project.Docker.MemLimit != "" {
 		out.Docker.MemLimit = project.Docker.MemLimit
 	}
@@ -1711,6 +1716,9 @@ func Merge(global, project CellConfig) CellConfig {
 	}
 	if project.Docker.ShmSize != "" {
 		out.Docker.ShmSize = project.Docker.ShmSize
+	}
+	if len(project.Docker.Devices) > 0 {
+		out.Docker.Devices = unionDedupStrings(global.Docker.Devices, project.Docker.Devices)
 	}
 
 	// Nix: project wins when non-empty

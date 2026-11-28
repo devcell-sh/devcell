@@ -557,6 +557,30 @@ func TestLoadFile_GUIDefaultsTrue(t *testing.T) {
 	}
 }
 
+func TestMerge_DevicesUnionDedup(t *testing.T) {
+	global := cfg.CellConfig{Docker: cfg.DockerSection{Devices: []string{"/dev/dri", "/dev/snd"}}}
+	project := cfg.CellConfig{Docker: cfg.DockerSection{Devices: []string{"/dev/dri", "virtio/gpu=all"}}}
+	merged := cfg.Merge(global, project)
+	want := map[string]bool{"/dev/dri": true, "/dev/snd": true, "virtio/gpu=all": true}
+	if len(merged.Docker.Devices) != len(want) {
+		t.Fatalf("expected %d devices, got %d: %v", len(want), len(merged.Docker.Devices), merged.Docker.Devices)
+	}
+	for _, d := range merged.Docker.Devices {
+		if !want[d] {
+			t.Errorf("unexpected device %q in merged result", d)
+		}
+	}
+}
+
+func TestMerge_DevicesGlobalKeptWhenProjectEmpty(t *testing.T) {
+	global := cfg.CellConfig{Docker: cfg.DockerSection{Devices: []string{"/dev/dri"}}}
+	project := cfg.CellConfig{}
+	merged := cfg.Merge(global, project)
+	if len(merged.Docker.Devices) != 1 || merged.Docker.Devices[0] != "/dev/dri" {
+		t.Errorf("global devices should be kept when project has none; got %v", merged.Docker.Devices)
+	}
+}
+
 func TestMerge_GUIProjectTrueOverGlobalFalse(t *testing.T) {
 	global := cfg.CellConfig{Cell: cfg.CellSection{GUI: boolPtr(false)}}
 	project := cfg.CellConfig{Cell: cfg.CellSection{GUI: boolPtr(true)}}
@@ -1176,6 +1200,39 @@ func TestMerge_DockerGlobalKeptWhenProjectEmpty(t *testing.T) {
 	}
 	if merged.Docker.ShmSize != "2g" {
 		t.Errorf("shm_size: global should be preserved, got %q", merged.Docker.ShmSize)
+	}
+}
+
+func TestLoadFile_DockerNetworkMode(t *testing.T) {
+	dir := t.TempDir()
+	writeTOML(t, dir, "devcell.toml", `
+[docker]
+network_mode = "host"
+`)
+	c, err := cfg.LoadFile(filepath.Join(dir, "devcell.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Docker.NetworkMode != "host" {
+		t.Errorf("network_mode: want host, got %q", c.Docker.NetworkMode)
+	}
+}
+
+func TestMerge_DockerNetworkMode_ProjectWins(t *testing.T) {
+	global := cfg.CellConfig{Docker: cfg.DockerSection{NetworkMode: "bridge"}}
+	project := cfg.CellConfig{Docker: cfg.DockerSection{NetworkMode: "host"}}
+	merged := cfg.Merge(global, project)
+	if merged.Docker.NetworkMode != "host" {
+		t.Errorf("network_mode: project should win, got %q", merged.Docker.NetworkMode)
+	}
+}
+
+func TestMerge_DockerNetworkMode_GlobalKeptWhenProjectEmpty(t *testing.T) {
+	global := cfg.CellConfig{Docker: cfg.DockerSection{NetworkMode: "host"}}
+	project := cfg.CellConfig{}
+	merged := cfg.Merge(global, project)
+	if merged.Docker.NetworkMode != "host" {
+		t.Errorf("network_mode: global should be preserved, got %q", merged.Docker.NetworkMode)
 	}
 }
 

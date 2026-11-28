@@ -1732,6 +1732,24 @@ func TestArgv_WireguardEnabled_Privileged_NoExtraCap(t *testing.T) {
 	}
 }
 
+// ── NetworkMode ──────────────────────────────────────────────────────────────
+
+func TestArgv_NetworkModeHost(t *testing.T) {
+	argv := buildArgv(t, func(s *docker.RunSpec) {
+		s.CellCfg.Docker.NetworkMode = "host"
+	})
+	if !hasArg(argv, "--network") || !hasConsecutive(argv, "--network", "host") {
+		t.Fatal("expected --network host when network_mode = host")
+	}
+}
+
+func TestArgv_NetworkModeDefault_UsesBridge(t *testing.T) {
+	argv := buildArgv(t)
+	if !hasConsecutive(argv, "--network", "devcell-network") {
+		t.Fatal("default should use --network devcell-network")
+	}
+}
+
 // ── PrepareWireguard ─────────────────────────────────────────────────────────
 
 func TestPrepareWireguard_WritesConfFiles(t *testing.T) {

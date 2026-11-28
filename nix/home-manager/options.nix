@@ -58,9 +58,11 @@ in
   docker = {
     privileged = opt types.bool;
     cap_add = opt (types.listOf types.str);
+    network_mode = opt types.str;
     mem_limit = opt types.str;
     cpu_limit = opt types.str;
     shm_size = opt types.str;
+    devices = opt (types.listOf types.str);
   };
   build = {
     memory = opt types.str;

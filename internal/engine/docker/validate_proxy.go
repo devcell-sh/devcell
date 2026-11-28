@@ -16,6 +16,12 @@ import (
 // The denied caps and mount paths come from SolitaryPolicy as the canonical
 // source of truth, keeping validation and BuildArgv enforcement in sync.
 func ValidateProxyCompatibility(c cfg.CellConfig) error {
+	if c.Docker.NetworkMode != "" {
+		return fmt.Errorf("[docker] network_mode = %q overrides the proxy network; "+
+			"remove it or use --force-insecure-network to run without the proxy",
+			c.Docker.NetworkMode)
+	}
+
 	if c.Docker.Privileged {
 		return fmt.Errorf("[docker] privileged = true defeats network isolation; "+
 			"disable it or use --force-insecure-network to run without the proxy")

@@ -966,6 +966,9 @@ func newRunSpec(opts engine.RunOpts, c config.Config) RunSpec {
 func policySummary(c cfg.CellConfig) []string {
 	dp := cfg.SolitaryPolicy().(cfg.DockerPolicy)
 	var overrides []string
+	if c.Docker.NetworkMode != "" {
+		overrides = append(overrides, fmt.Sprintf("[docker] network_mode = %q will be ignored", c.Docker.NetworkMode))
+	}
 	if c.Docker.Privileged {
 		overrides = append(overrides, "[docker] privileged will be ignored")
 	}

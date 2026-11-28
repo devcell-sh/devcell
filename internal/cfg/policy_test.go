@@ -163,6 +163,20 @@ func TestSolitaryPolicy_VMLockdown(t *testing.T) {
 	}
 }
 
+func TestOpenPolicy_AllowsHostNetwork(t *testing.T) {
+	dp := OpenPolicy().(DockerPolicy)
+	if dp.DenyHostNetwork() {
+		t.Error("open policy should not deny host network")
+	}
+}
+
+func TestSolitaryPolicy_DeniesHostNetwork(t *testing.T) {
+	dp := SolitaryPolicy().(DockerPolicy)
+	if !dp.DenyHostNetwork() {
+		t.Error("solitary policy must deny host network mode")
+	}
+}
+
 func TestSolitaryPolicy_DeniedCapsMatchLegacy(t *testing.T) {
 	dp := SolitaryPolicy().(DockerPolicy)
 	denied := dp.DeniedCaps()

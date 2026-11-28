@@ -57,6 +57,18 @@ func TestValidateProxyCompatibility_CapSysAdmin(t *testing.T) {
 	}
 }
 
+func TestValidateProxyCompatibility_NetworkModeHost(t *testing.T) {
+	c := cleanProxyConfig()
+	c.Docker.NetworkMode = "host"
+	err := docker.ValidateProxyCompatibility(c)
+	if err == nil {
+		t.Fatal("expected error for network_mode = host")
+	}
+	if !strings.Contains(err.Error(), "network_mode") {
+		t.Errorf("error should mention network_mode: %v", err)
+	}
+}
+
 func TestValidateProxyCompatibility_CapNormalized(t *testing.T) {
 	c := cleanProxyConfig()
 	c.Docker.CapAdd = []string{"cap_net_admin"}
