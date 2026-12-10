@@ -87,6 +87,15 @@ func init() {
 	_ = nixStorePushCmd.MarkFlagRequired("base")
 	_ = nixStorePushCmd.MarkFlagRequired("image")
 
+	// Primary path: `devcell cache nix {pull,push}`
+	cacheNixCmd.AddCommand(
+		mirrorCmd(nixStorePullCmd),
+		mirrorCmd(nixStorePushCmd),
+	)
+
+	// Deprecated top-level alias: `devcell nix-store {pull,push}`
+	nixStoreCmd.Deprecated = "use `devcell cache nix` instead"
+	nixStoreCmd.Hidden = true
 	nixStoreCmd.AddCommand(nixStorePullCmd)
 	nixStoreCmd.AddCommand(nixStorePushCmd)
 	rootCmd.AddCommand(nixStoreCmd)

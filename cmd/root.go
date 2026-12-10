@@ -216,7 +216,7 @@ func warnConfigDeprecations(w io.Writer, c cfg.CellConfig) {
 // repeat what it is about to fix).
 func skipsConfigCheck(arg string) bool {
 	switch arg {
-	case "help", "completion", "-h", "--help", "--version", "config", "openapi":
+	case "help", "completion", "-h", "--help", "--version", "config", "openapi", "cache":
 		return true
 	}
 	return strings.HasPrefix(arg, "__complete")
@@ -284,7 +284,8 @@ func init() {
 	rootCmd.PersistentFlags().String("format", "text", "output format: text, yaml, or json")
 	rootCmd.PersistentFlags().String("engine", "", "execution engine, how the cell runs: docker (Linux container), tart (macOS VM) or winkit (Windows VM); default: picked from --os, else docker")
 	rootCmd.PersistentFlags().String("os", "", "guest OS inside the cell: linux (docker), macos (tart), windows or winpe (winkit, Windows PE + WSL1); picks the engine when --engine is unset")
-	rootCmd.PersistentFlags().String("experimental", "", "comma-separated experimental features to turn on (see `devcell experimental`); also DEVCELL_EXPERIMENTAL and [cell] experimental")
+	rootCmd.PersistentFlags().String("experimental", "", "comma-separated experimental features to turn on (see `devcell config experimental`); also DEVCELL_EXPERIMENTAL and [cell] experimental")
+	rootCmd.PersistentFlags().Lookup("experimental").NoOptDefVal = "*"
 	rootCmd.PersistentFlags().Bool("local", false, "no effect (the libvirt engine was retired)")
 	_ = rootCmd.PersistentFlags().MarkHidden("local")
 	rootCmd.PersistentFlags().Bool("background", false, "keep VM/container running after shell exit")
@@ -322,16 +323,63 @@ func init() {
 		initCmd,
 		vncCmd,
 		rdpCmd,
+		telemetryCmd,
+		bootUICmd,
+
+		// Experimental-gated: visible in help only when any experiment is on.
 		modelsCmd,
 		modulesCmd,
 		configCmd,
 		serveCmd,
 		authCmd,
-		telemetryCmd,
+
+		// Deprecated top-level aliases (always hidden).
 		openapiCmd,
-		bootUICmd,
 		experimentalCmd,
 	)
+
+	// Hide commands that are only shown when experimental mode is active.
+	// They remain callable regardless of visibility.
+	applyExperimentalVisibility()
+}
+
+// experimentalGatedCmds are hidden from help unless any experimental feature
+// is enabled (via DEVCELL_EXPERIMENTAL, --experimental, or [cell] experimental).
+// The commands remain callable regardless of visibility.
+var experimentalGatedCmds = []*cobra.Command{
+	authCmd,
+	bootstrapCmd,
+	doctorCmd,
+	modelsCmd,
+	serveCmd,
+	configCmd,
+	modulesCmd,
+	cacheCmd,
+}
+
+// hasExperimentalFlag reports whether any experimental feature is enabled
+// via DEVCELL_EXPERIMENTAL or --experimental in os.Args. Safe to call
+// before cobra parses flags (DisableFlagParsing commands).
+func hasExperimentalFlag() bool {
+	if os.Getenv("DEVCELL_EXPERIMENTAL") != "" {
+		return true
+	}
+	for _, arg := range os.Args {
+		if arg == "--experimental" || strings.HasPrefix(arg, "--experimental=") {
+			return true
+		}
+	}
+	return false
+}
+
+// applyExperimentalVisibility hides power-user commands from help unless
+// an experimental feature is active. Called from init() before cobra parses
+// flags.
+func applyExperimentalVisibility() {
+	show := hasExperimentalFlag()
+	for _, cmd := range experimentalGatedCmds {
+		cmd.Hidden = !show
+	}
 }
 
 // applyOutputFlags reads --plain-text and --debug and sets ux globals.
@@ -371,6 +419,7 @@ func applyOutputFlagsWithLog(commandName string) {
 
 // cellBoolFlags are boolean flags consumed by devcell: strip the flag token only.
 var cellBoolFlags = map[string]bool{
+	"--acp":                    true, // start ACP bridge instead of TUI (devcell claude --acp)
 	"--build":                  true,
 	"--background":             true,
 	"--dry-run":                true,
@@ -540,11 +589,13 @@ func runAgent(binary string, defaultFlags, userArgs []string, extraEnv map[strin
 	}
 
 	dryRun := scanFlag("--dry-run")
+	acpMode := scanFlag("--acp")
 
 	// CELL-655: the cage is a host tmux session with a one-line bar; devcell
 	// re-runs itself inside it so the boot panel and the agent both render
 	// under the bar. The inner run sees DEVCELL_CAGE=1 and skips this.
-	if exp.Enabled(experiments.Cage) && !cage.Active() && !dryRun {
+	// ACP mode is non-interactive stdio: skip cage entirely.
+	if exp.Enabled(experiments.Cage) && !cage.Active() && !dryRun && !acpMode {
 		theme, err := cage.ResolveTheme(cellCfg.Theme)
 		if err != nil {
 			return err
@@ -564,12 +615,18 @@ func runAgent(binary string, defaultFlags, userArgs []string, extraEnv map[strin
 	opts.Experiments = exp
 	// The bar already names the workspace and cell.
 	opts.HideBanner = cage.Active()
+	// ACP mode: stdio-only, no ports needed, no banner.
+	if acpMode {
+		opts.NoPorts = true
+		opts.HideBanner = true
+	}
 	// nix volume: docker engine uses nix-on-volume images; VM engines report false.
 	telemetry.TrackCommandRun(filepath.Base(binary), string(engineName), opts.Cell.Stack, opts.Cell.Modules, engineName == engine.Docker)
 
 	// CELL-657: inside the cage, the boot panel renders in a tmux popup
 	// that is closed before the agent is attached. Docker only.
-	if cage.Active() && exp.Enabled(experiments.BootPopup) && engineName == engine.Docker && !dryRun {
+	// ACP mode is non-interactive: no boot popup.
+	if cage.Active() && exp.Enabled(experiments.BootPopup) && engineName == engine.Docker && !dryRun && !acpMode {
 		if p := startBootPopup(c, cellCfg, opts); p != nil {
 			opts.NewBootView = p.NewBootView
 			opts.BeforeAttach = p.BeforeAttach
@@ -608,6 +665,7 @@ func runOpts(c engine.Cell, binary string, defaultFlags, userArgs []string, extr
 		NoHygiene:            scanFlag("--no-hygiene"),
 		ForceInsecureNetwork: scanFlag("--force-insecure-network") || os.Getenv("DEVCELL_FORCE_INSECURE_NETWORK") == "1",
 		Solitary:             scanFlag("--solitary") || os.Getenv("DEVCELL_SOLITARY") == "1" || c.Config.Solitary.ResolvedEnabled(),
+		ACP:                  scanFlag("--acp"),
 	}
 }
 

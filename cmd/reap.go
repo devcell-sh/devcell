@@ -14,7 +14,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var reapCmd = &cobra.Command{
+// cleanReapCmd is the primary path: `devcell clean reap`.
+var cleanReapCmd = &cobra.Command{
 	Use:   "reap",
 	Short: "Stop stale oneshot containers with no active sessions",
 	Long: `Find and stop devcell containers that are running but have no active
@@ -29,7 +30,20 @@ Use --dry-run to see what would be stopped.`,
 	RunE: runReap,
 }
 
+// reapCmd is the deprecated top-level alias: `devcell reap`.
+var reapCmd = &cobra.Command{
+	Use:        "reap",
+	Short:      "Stop stale oneshot containers (use `devcell clean reap` instead)",
+	Hidden:     true,
+	Deprecated: "use `devcell clean reap` instead",
+	RunE:       runReap,
+}
+
 func init() {
+	cleanReapCmd.Flags().Bool("dry-run", false, "show stale containers without stopping them")
+	cleanReapCmd.Flags().BoolP("yes", "y", false, "skip the confirmation prompt")
+	cleanCmd.AddCommand(cleanReapCmd)
+
 	reapCmd.Flags().Bool("dry-run", false, "show stale containers without stopping them")
 	reapCmd.Flags().BoolP("yes", "y", false, "skip the confirmation prompt")
 	rootCmd.AddCommand(reapCmd)

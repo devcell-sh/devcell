@@ -1,60 +1,25 @@
 package main
 
 import (
-	"context"
-	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 
-	"github.com/devcell-sh/devcell/internal/engine/docker"
-	"github.com/devcell-sh/devcell/internal/telemetry"
-	"github.com/devcell-sh/devcell/internal/ux"
 	"github.com/spf13/cobra"
 )
 
+// listCmd is the deprecated top-level alias: `devcell list` → `devcell ps --all`.
 var listCmd = &cobra.Command{
-	Use:   "list",
-	Short: "List all cells with running status",
-	Long: `Enumerate all known cells across all workspaces, including stopped containers.
-Shows the engine type, running status, and project for each cell.`,
-	RunE: runList,
+	Use:        "list",
+	Short:      "List all cells (use `devcell ps --all` instead)",
+	Hidden:     true,
+	Deprecated: "use `devcell ps --all` instead",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		psAll = true
+		return runPS(cmd, args)
+	},
 }
 
 func init() {
 	rootCmd.AddCommand(listCmd)
-}
-
-func runList(cmd *cobra.Command, _ []string) error {
-	applyOutputFlags()
-	telemetry.Track("list", nil)
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	cells, err := docker.ListCells(ctx, true)
-	if err != nil {
-		return err
-	}
-
-	homes := hostHomes()
-	headers := []string{"CELL", "ENGINE", "STATUS", "PROJECT", "UPTIME"}
-	rows := make([][]string, 0, len(cells))
-	for _, c := range cells {
-		uptime := c.Uptime
-		if c.Status != "running" {
-			uptime = "—"
-		}
-		rows = append(rows, []string{
-			friendlyCellName(c.Name),
-			"docker",
-			c.Status,
-			docker.ShortenPath(c.Project, homes...),
-			uptime,
-		})
-	}
-	ux.PrintTable(headers, rows)
-	return nil
 }
 
 // friendlyCellName strips the "devcell-" prefix from container names.

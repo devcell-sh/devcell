@@ -15,50 +15,75 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var psGlobal bool
+var (
+	psGlobal bool
+	psAll    bool
+)
 
 var psCmd = &cobra.Command{
 	Use:   "ps",
 	Short: "Show running cells in the current workspace",
 	Long: `Show running DevCell containers, filtered to the current workspace by default.
-Use --global to show cells across all workspaces.`,
+Use --all to show all cells across all workspaces, including stopped containers.
+Use --global to show running cells across all workspaces.`,
 	RunE: runPS,
 }
 
 func init() {
-	psCmd.Flags().BoolVar(&psGlobal, "global", false, "show cells from all workspaces")
+	psCmd.Flags().BoolVar(&psGlobal, "global", false, "show running cells from all workspaces")
+	psCmd.Flags().BoolVar(&psAll, "all", false, "show all cells across all workspaces, including stopped")
 	rootCmd.AddCommand(psCmd)
 }
 
 func runPS(cmd *cobra.Command, _ []string) error {
 	applyOutputFlags()
-	telemetry.Track("ps", map[string]any{"global": psGlobal})
+	telemetry.Track("ps", map[string]any{"global": psGlobal, "all": psAll})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	cells, err := docker.ListCells(ctx, false)
+	showStopped := psAll
+	cells, err := docker.ListCells(ctx, showStopped)
 	if err != nil {
 		return err
 	}
 
-	if !psGlobal {
+	if !psGlobal && !psAll {
 		ws := config.ResolveWorkspaceName(os.Getenv)
 		cells = docker.FilterByWorkspace(cells, ws, true)
 	}
 
 	homes := hostHomes()
-	headers := []string{"CELL", "STATUS", "UPTIME", "PROJECT"}
-	rows := make([][]string, 0, len(cells))
-	for _, c := range cells {
-		rows = append(rows, []string{
-			c.Name,
-			c.Status,
-			c.Uptime,
-			docker.ShortenPath(c.Project, homes...),
-		})
+	if psAll {
+		headers := []string{"CELL", "ENGINE", "STATUS", "PROJECT", "UPTIME"}
+		rows := make([][]string, 0, len(cells))
+		for _, c := range cells {
+			uptime := c.Uptime
+			if c.Status != "running" {
+				uptime = "—"
+			}
+			rows = append(rows, []string{
+				friendlyCellName(c.Name),
+				"docker",
+				c.Status,
+				docker.ShortenPath(c.Project, homes...),
+				uptime,
+			})
+		}
+		ux.PrintTable(headers, rows)
+	} else {
+		headers := []string{"CELL", "STATUS", "UPTIME", "PROJECT"}
+		rows := make([][]string, 0, len(cells))
+		for _, c := range cells {
+			rows = append(rows, []string{
+				c.Name,
+				c.Status,
+				c.Uptime,
+				docker.ShortenPath(c.Project, homes...),
+			})
+		}
+		ux.PrintTable(headers, rows)
 	}
-	ux.PrintTable(headers, rows)
 	return nil
 }
 

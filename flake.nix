@@ -55,7 +55,7 @@
         version = nixpkgs.lib.removePrefix "v" cellVersion;
         src = cellSrc;
 
-        vendorHash = "sha256-tMM5iFj8s/sMhrY76lv5hqjsquSPvzzLkrtB332rJX4=";
+        vendorHash = "sha256-BbtZuQYndVNTCZalm5YkeA+tDsHxQphQgwQ2CPKqsDc=";
 
         nativeBuildInputs = [ pkgs.pkg-config ];
         buildInputs = [

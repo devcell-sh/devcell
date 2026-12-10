@@ -75,6 +75,16 @@ func init() {
 	diskStoreResolveCmd.Flags().String("password", "", "registry password (env: DISKOCI_PASSWORD)")
 	_ = diskStoreResolveCmd.MarkFlagRequired("image")
 
+	// Primary path: `devcell cache disk {push,pull,resolve}`
+	cacheDiskCmd.AddCommand(
+		mirrorCmd(diskStorePushCmd),
+		mirrorCmd(diskStorePullCmd),
+		mirrorCmd(diskStoreResolveCmd),
+	)
+
+	// Deprecated top-level alias: `devcell disk-store {push,pull,resolve}`
+	diskStoreCmd.Deprecated = "use `devcell cache disk` instead"
+	diskStoreCmd.Hidden = true
 	diskStoreCmd.AddCommand(diskStorePushCmd)
 	diskStoreCmd.AddCommand(diskStorePullCmd)
 	diskStoreCmd.AddCommand(diskStoreResolveCmd)
