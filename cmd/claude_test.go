@@ -375,6 +375,96 @@ models = ["moonshotai/kimi-k3", "google/gemini-2.5-pro", "x-ai/grok-4.6"]
 	}
 }
 
+// TestClaude_ACP_SetsBinary verifies that --acp sets the binary to claude-code-acp
+// and does not pass --dangerously-skip-permissions.
+func TestClaude_ACP_SetsBinary(t *testing.T) {
+	home := scaffoldedHome(t)
+
+	cmd := exec.Command(binaryPath, "claude", "--acp", "--dry-run")
+	cmd.Dir = home
+	cmd.Env = testEnvWithHome(home)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("claude --acp --dry-run failed: %v\noutput: %s", err, out)
+	}
+
+	argv := string(out)
+	if !strings.Contains(argv, "claude-code-acp") {
+		t.Errorf("expected claude-code-acp as binary in argv:\n%s", argv)
+	}
+	if strings.Contains(argv, "--dangerously-skip-permissions") {
+		t.Errorf("--dangerously-skip-permissions should not be present in ACP mode:\n%s", argv)
+	}
+}
+
+// TestClaude_ACP_Stripped verifies --acp is NOT forwarded to the container.
+func TestClaude_ACP_Stripped(t *testing.T) {
+	home := scaffoldedHome(t)
+
+	cmd := exec.Command(binaryPath, "claude", "--acp", "--dry-run")
+	cmd.Dir = home
+	cmd.Env = testEnvWithHome(home)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("claude --acp --dry-run failed: %v\noutput: %s", err, out)
+	}
+
+	parts := strings.Fields(strings.TrimSpace(string(out)))
+	for _, p := range parts {
+		if p == "--acp" {
+			t.Errorf("--acp should be stripped from argv, but found it:\n%s", out)
+		}
+	}
+}
+
+// TestClaude_ACP_SuppressesTUIEnv verifies that --acp injects env vars that
+// suppress Claude Code's TUI features (alternate screen, mouse, agent view).
+func TestClaude_ACP_SuppressesTUIEnv(t *testing.T) {
+	home := scaffoldedHome(t)
+
+	cmd := exec.Command(binaryPath, "claude", "--acp", "--dry-run")
+	cmd.Dir = home
+	cmd.Env = testEnvWithHome(home)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("claude --acp --dry-run failed: %v\noutput: %s", err, out)
+	}
+
+	argv := string(out)
+	for _, env := range []string{
+		"CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1",
+		"CLAUDE_CODE_DISABLE_MOUSE=1",
+		"CLAUDE_CODE_DISABLE_AGENT_VIEW=1",
+	} {
+		if !strings.Contains(argv, env) {
+			t.Errorf("ACP mode should set %s in argv:\n%s", env, argv)
+		}
+	}
+}
+
+// TestClaude_ACP_NoTTY verifies that --acp forces TTY=false: the docker argv
+// must contain -i (stdin passthrough) but NOT -it or -t (pseudo-TTY would
+// corrupt the JSON-RPC stream).
+func TestClaude_ACP_NoTTY(t *testing.T) {
+	home := scaffoldedHome(t)
+
+	cmd := exec.Command(binaryPath, "claude", "--acp", "--dry-run")
+	cmd.Dir = home
+	cmd.Env = testEnvWithHome(home)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("claude --acp --dry-run failed: %v\noutput: %s", err, out)
+	}
+
+	argv := string(out)
+	parts := strings.Fields(argv)
+	for _, p := range parts {
+		if p == "-it" || p == "-ti" || p == "-t" {
+			t.Errorf("ACP mode must not allocate a TTY; found %q in argv:\n%s", p, argv)
+		}
+	}
+}
+
 // TestClaude_OllamaWithUserArgs verifies that --ollama + user args work together.
 func TestClaude_OllamaWithUserArgs(t *testing.T) {
 	home := scaffoldedHome(t)

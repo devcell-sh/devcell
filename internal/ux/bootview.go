@@ -25,7 +25,34 @@ type BootView interface {
 var (
 	_ BootView = (*BootPanel)(nil)
 	_ BootView = (*EventPanel)(nil)
+	_ BootView = (*SilentBootView)(nil)
 )
+
+// SilentBootView runs phase functions but produces no output. Used by ACP
+// mode where any stdout/stderr would corrupt the JSON-RPC stream.
+type SilentBootView struct{}
+
+func (SilentBootView) Phase(name string, fn func() error) error                   { return fn() }
+func (SilentBootView) PhaseDetailed(_ string, fn func() (string, error)) error    { _, err := fn(); return err }
+func (SilentBootView) PhaseDetailedWarn(_ string, fn func() (string, bool, error)) error {
+	_, _, err := fn(); return err
+}
+func (SilentBootView) PhaseDetailedRunning(_, _ string, fn func() (string, error)) error {
+	_, err := fn(); return err
+}
+func (SilentBootView) PhaseDetailedRunningWarn(_, _ string, fn func() (string, bool, error)) error {
+	_, _, err := fn(); return err
+}
+func (SilentBootView) UpdateText(string)                              {}
+func (SilentBootView) Seal(string)                                    {}
+func (SilentBootView) Message(string, streak.Status)                  {}
+func (SilentBootView) SetBoot(string, string, streak.Status, string)  {}
+func (SilentBootView) WarnBoot(string)                                {}
+func (SilentBootView) PromotePending()                                {}
+func (SilentBootView) PromoteRunning()                                {}
+func (SilentBootView) Finish(string)                                  {}
+func (SilentBootView) FinishError(string)                             {}
+func (SilentBootView) ClearBelowGroups()                              {}
 
 // BootEvent is one panel mutation on the wire (JSON lines). Kind selects
 // which fields matter; Status is a streak.Status name (see ParseStatus).

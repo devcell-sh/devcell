@@ -174,7 +174,7 @@ func (Engine) Run(ctx context.Context, opts engine.RunOpts) error {
 		}
 	}
 	if needsBuild {
-		if reason != "" {
+		if reason != "" && !opts.ACP {
 			fmt.Println(reason)
 		}
 		if err := build(ctx, opts.Cell, autoBuildParams(opts.Cell)); err != nil {
@@ -182,7 +182,9 @@ func (Engine) Run(ctx context.Context, opts engine.RunOpts) error {
 		}
 	}
 
-	ux.SaveCursor()
+	if !opts.ACP {
+		ux.SaveCursor()
+	}
 
 	project := filepath.Base(c.BaseDir)
 	if !opts.HideBanner {
@@ -275,7 +277,9 @@ func (Engine) Run(ctx context.Context, opts engine.RunOpts) error {
 	}
 	groups := bootGroups(binary, gopts)
 	var panel ux.BootView
-	if opts.NewBootView != nil {
+	if opts.ACP {
+		panel = ux.SilentBootView{}
+	} else if opts.NewBootView != nil {
 		panel = opts.NewBootView(groups)
 	} else {
 		inline := ux.NewBootPanel(groups)
@@ -684,6 +688,9 @@ func (Engine) Run(ctx context.Context, opts engine.RunOpts) error {
 	spec.KVMAutoDetected = kvmAutoDetected
 	spec.StoragePlan = storagePlan
 	spec.TTY = isatty.IsTerminal(os.Stdin.Fd())
+	if opts.ACP {
+		spec.TTY = false
+	}
 
 	if dryRun {
 		argv := BuildArgv(spec, OsFS, exec.LookPath)
@@ -730,7 +737,9 @@ func (Engine) Run(ctx context.Context, opts engine.RunOpts) error {
 	// restart it so volumes, env, stack, ports etc. take effect.
 	if alreadyRunning {
 		if drifted, reason := configDrifted(ctx, c.ContainerName, cellCfg); drifted {
-			fmt.Printf("\n  Config changed (%s) — restarting container\n\n", reason)
+			if !opts.ACP {
+				fmt.Printf("\n  Config changed (%s) — restarting container\n\n", reason)
+			}
 			stopCmd := exec.CommandContext(ctx, "docker", "stop", c.ContainerName)
 			stopCmd.Stdout = io.Discard
 			stopCmd.Stderr = io.Discard
@@ -899,7 +908,9 @@ func (Engine) Run(ctx context.Context, opts engine.RunOpts) error {
 	// A second Ctrl+C during the stop skips it so the user isn't stuck.
 	if !alreadyRunning && ContainerLabel(ctx, c.ContainerName, "devcell.lifecycle") == "oneshot" {
 		ux.Debugf("auto-stopping oneshot container %s", c.ContainerName)
-		fmt.Printf("\n  Stopping container... (Ctrl+C to exit %s but keep this cell running)\n", binary)
+		if !opts.ACP {
+			fmt.Printf("\n  Stopping container... (Ctrl+C to exit %s but keep this cell running)\n", binary)
+		}
 		stopCtx, stopCancel := context.WithCancel(context.Background())
 		abortCh := make(chan os.Signal, 1)
 		signal.Notify(abortCh, syscall.SIGINT, syscall.SIGTERM)
@@ -913,7 +924,7 @@ func (Engine) Run(ctx context.Context, opts engine.RunOpts) error {
 		stopCmd := exec.CommandContext(stopCtx, "docker", "stop", c.ContainerName)
 		stopCmd.Stdout = io.Discard
 		stopCmd.Stderr = io.Discard
-		if err := stopCmd.Run(); err != nil && stopCtx.Err() != nil {
+		if err := stopCmd.Run(); err != nil && stopCtx.Err() != nil && !opts.ACP {
 			fmt.Print("  Skipped — container left running\n")
 		}
 		signal.Stop(abortCh)

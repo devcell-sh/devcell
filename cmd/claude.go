@@ -37,19 +37,44 @@ The model is resolved in order:
 
 [llm.providers.<name>] base_url overrides the built-in endpoint.
 
+Use --acp to start the ACP (Agent Client Protocol) bridge inside the
+container. ACP-compatible editors (JetBrains Air, Zed) spawn this as a
+subprocess and talk JSON-RPC 2.0 over stdio.
+
+    devcell claude --acp
+
+The ~/.jetbrains/acp.json entry is just:
+    {"agent_servers":{"devcell":{"command":"devcell","args":["claude","--acp"]}}}
+
 Examples:
 
     devcell claude
     devcell claude --resume
     devcell claude --ollama
-    devcell claude --openrouter`,
+    devcell claude --openrouter
+    devcell claude --acp`,
 	DisableFlagParsing: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if wantsHelp(args) {
 			return cmd.Help()
 		}
+		if scanFlag("--acp") {
+			return runACPAgent(args)
+		}
 		return runAgent("claude", []string{"--dangerously-skip-permissions"}, args, claudeEnv())
 	},
+}
+
+// runACPAgent starts the ACP bridge (claude-code-acp) inside a devcell
+// container. The bridge speaks ACP over stdin/stdout and uses the Claude
+// Agent SDK directly (no claude CLI spawned). Auth comes from
+// ~/.claude.json (OAuth) or ANTHROPIC_API_KEY.
+func runACPAgent(args []string) error {
+	env := claudeEnv()
+	env["CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"] = "1"
+	env["CLAUDE_CODE_DISABLE_MOUSE"] = "1"
+	env["CLAUDE_CODE_DISABLE_AGENT_VIEW"] = "1"
+	return runAgent("claude-code-acp", nil, args, env)
 }
 
 // claudeEnv returns extra env vars for the claude container.

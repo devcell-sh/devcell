@@ -81,6 +81,9 @@ func LoadFromOS() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("getwd: %w", err)
 	}
+	if override := os.Getenv("DEVCELL_PROJECT_DIR"); override != "" {
+		cwd = override
+	}
 	c := Load(cwd, os.Getenv)
 	c.HostUID = os.Getuid()
 	c.HostGID = os.Getgid()

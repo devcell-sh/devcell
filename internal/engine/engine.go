@@ -129,6 +129,10 @@ type RunOpts struct {
 	// strips dangerous caps/mounts/privileged, and isolates the container
 	// from the host (--solitary). Docker only.
 	Solitary bool
+	// ACP starts the ACP (Agent Client Protocol) bridge instead of the
+	// interactive TUI. Forces TTY=false so docker uses -i without -t,
+	// keeping the JSON-RPC stdio stream clean (--acp). Docker only.
+	ACP bool
 
 	// Experiments is the resolved set of enabled experiments. The engine
 	// uses it to gate features that need an experiment flag (e.g. storage-unified).
