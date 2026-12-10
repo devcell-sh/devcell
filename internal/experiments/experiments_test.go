@@ -28,7 +28,7 @@ func TestList_NamesCarryGroupPrefix(t *testing.T) {
 			t.Errorf("%s: needs a one-line Summary for docs and the listing", x.Name)
 		}
 	}
-	for _, x := range []experiments.Experiment{experiments.Cage, experiments.BootPopup, experiments.Windows, experiments.NoNixVolume, experiments.Doctor} {
+	for _, x := range []experiments.Experiment{experiments.Cage, experiments.BootPopup, experiments.Windows, experiments.NoNixVolume, experiments.Doctor, experiments.Bootstrap} {
 		if !seen[x.Name] {
 			t.Errorf("%s is not in List()", x.Name)
 		}
@@ -167,6 +167,21 @@ func TestGeneratedDocsInSync(t *testing.T) {
 	got, err := os.ReadFile("../../web/src/data/experimental.json")
 	if err != nil || strings.TrimSpace(string(got)) != strings.TrimSpace(string(want)) {
 		t.Errorf("web/src/data/experimental.json is stale (%v), run `task docs:experimental`", err)
+	}
+}
+
+func TestSet_Any(t *testing.T) {
+	empty, _ := experiments.Resolve("", nil)
+	if empty.Any() {
+		t.Error("empty set: Any() should be false")
+	}
+	one, _ := experiments.Resolve("ui-cage", nil)
+	if !one.Any() {
+		t.Error("set with ui-cage: Any() should be true")
+	}
+	var nil0 experiments.Set
+	if nil0.Any() {
+		t.Error("nil set: Any() should be false")
 	}
 }
 

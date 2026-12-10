@@ -50,12 +50,18 @@ var (
 	Doctor = Experiment{
 		Name:    "ui-doctor",
 		Summary: "cell doctor: interactive TUI dashboard with disk breakdown, nix closure explorer, and service health",
-		Ticket: "CELL-671",
+		Ticket:  "CELL-671",
+	}
+	// Bootstrap enables `cell bootstrap`: install the full devcell nix
+	// environment into an existing Linux container at runtime.
+	Bootstrap = Experiment{
+		Name:    "engine-bootstrap",
+		Summary: "cell bootstrap: install nix, home-manager, system tools, and s6 services into an existing Linux container",
 	}
 )
 
 // all is the iteration order for List, docs and error messages.
-var all = []Experiment{Cage, BootPopup, Windows, SharedCache, NoNixVolume, Doctor}
+var all = []Experiment{Cage, BootPopup, Windows, SharedCache, NoNixVolume, Doctor, Bootstrap}
 
 // List returns every registered experiment, active or not.
 func List() []Experiment { return append([]Experiment(nil), all...) }
@@ -86,6 +92,16 @@ type Set map[string]bool
 
 // Enabled reports whether x is on.
 func (s Set) Enabled(x Experiment) bool { return s[x.Name] }
+
+// Any reports whether at least one experiment is enabled.
+func (s Set) Any() bool {
+	for _, on := range s {
+		if on {
+			return true
+		}
+	}
+	return false
+}
 
 // Resolve unions the --experimental flag value (comma-separated) with the
 // names the config resolved from [cell] experimental and DEVCELL_EXPERIMENTAL

@@ -46,5 +46,13 @@
     "doc": "",
     "ticket": "CELL-671",
     "state": "active"
+  },
+  {
+    "name": "engine-bootstrap",
+    "group": "engine",
+    "summary": "cell bootstrap: install nix, home-manager, system tools, and s6 services into an existing Linux container",
+    "doc": "",
+    "ticket": "",
+    "state": "active"
   }
 ]
