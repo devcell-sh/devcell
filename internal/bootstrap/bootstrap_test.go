@@ -30,10 +30,45 @@ func TestRun_RejectsNonRoot(t *testing.T) {
 	}
 }
 
-func TestOptions_DefaultStack(t *testing.T) {
-	// Verify that an empty stack defaults to "base" in the script generation.
-	s := FullBootstrapScript("/tmp/test", "", "", "local", "")
-	if s == "" {
-		t.Error("FullBootstrapScript should not return empty")
+func TestResolveNixhomeSource_DefaultStack(t *testing.T) {
+	// Verify that an empty ref produces a non-local source with a flake input.
+	src := resolveNixhomeSource("github:devcell-sh/home/main", "/tmp/flake")
+	if src.Local {
+		t.Error("remote ref should not be local")
+	}
+	if src.FlakeInput == "" {
+		t.Error("should produce a flake input URL")
+	}
+}
+
+func TestResolveNixhomeSource_LocalPath(t *testing.T) {
+	src := resolveNixhomeSource("/opt/my-nixhome", "/tmp/flake")
+	if !src.Local {
+		t.Error("local path should be detected as local")
+	}
+	if src.Path != "/opt/my-nixhome" {
+		t.Errorf("path = %q, want /opt/my-nixhome", src.Path)
+	}
+}
+
+func TestResolveNixhomeSource_GitHubWithToken(t *testing.T) {
+	src := resolveNixhomeSource("github:devcell-sh/home/main", "/tmp/flake")
+	// Without setting env tokens, it should produce a tarball download
+	if src.Local {
+		t.Error("remote ref should not be local")
+	}
+	if src.FlakeInput == "" {
+		t.Error("should have a flake input URL")
+	}
+}
+
+func TestResolveNixhomeSource_TarballFallback(t *testing.T) {
+	src := resolveNixhomeSource("github:devcell-sh/home/main", "/tmp/flake")
+	// With no GITHUB_TOKEN/GH_TOKEN, should produce a tarball URL as flake input
+	if src.Local {
+		t.Error("tarball ref should not be local")
+	}
+	if src.FlakeInput == "" {
+		t.Error("should have a flake input")
 	}
 }

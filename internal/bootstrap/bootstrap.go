@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/devcell-sh/devcell/internal/nixhome"
 	"github.com/devcell-sh/devcell/internal/scaffold"
 	"github.com/devcell-sh/devcell/internal/version"
 )
@@ -55,37 +56,66 @@ func Run(ctx context.Context, opts Options) error {
 		return fmt.Errorf("creating flake dir: %w", err)
 	}
 
-	// Local nixhome: symlink and use path:./nixhome in the flake.
-	// Remote nixhome: use the github: URL directly in the flake.
-	localNixhome := isLocalPath(opts.NixhomeRef)
-	if localNixhome {
+	// Resolve nixhome source: local path, github: (with token), or
+	// git+https:// fallback (no token, avoids GitHub API rate limits).
+	src := resolveNixhomeSource(opts.NixhomeRef, flakeDir)
+	if src.Local {
 		nixhomeDst := filepath.Join(flakeDir, "nixhome")
-		fmt.Fprintf(w, "[bootstrap] linking nixhome from %s\n", opts.NixhomeRef)
+		fmt.Fprintf(w, "[bootstrap] linking nixhome from %s\n", src.Path)
 		os.Remove(nixhomeDst)
-		if err := os.Symlink(opts.NixhomeRef, nixhomeDst); err != nil {
+		if err := os.Symlink(src.Path, nixhomeDst); err != nil {
 			return fmt.Errorf("symlinking nixhome: %w", err)
 		}
+	} else {
+		fmt.Fprintf(w, "[bootstrap] nixhome source: %s\n", src.FlakeInput)
 	}
 
 	fmt.Fprintf(w, "[bootstrap] generating overlay flake (stack=%s modules=%v)...\n", stack, opts.Modules)
 	flakeContent := scaffold.GenerateFlakeNixWithMcp(
-		stack, opts.Modules, version.Version, localNixhome, opts.McpEnabled,
+		stack, opts.Modules, version.Version, src.Local, opts.McpEnabled,
 	)
+	// When using a non-default flake input (e.g. git+https:// fallback),
+	// replace the upstream github: URL in the generated flake.
+	if !src.Local && src.FlakeInput != "" {
+		defaultInput := nixhome.UpstreamFlakeRef(version.Version)
+		if src.FlakeInput != defaultInput {
+			flakeContent = strings.Replace(flakeContent, defaultInput, src.FlakeInput, 1)
+		}
+	}
 	flakePath := filepath.Join(flakeDir, "flake.nix")
 	if err := os.WriteFile(flakePath, []byte(flakeContent), 0o644); err != nil {
 		return fmt.Errorf("writing flake.nix: %w", err)
 	}
 
-	// Build the full bootstrap script
+	// Execute bootstrap steps in Go.
+	r := newRunner(ctx, w, opts.Debug)
 	modules := strings.Join(opts.Modules, ",")
-	script := FullBootstrapScript(flakeDir, stack, modules, "local", archSuffix)
 
-	fmt.Fprintf(w, "[bootstrap] running bootstrap script...\n")
-	if err := runScript(ctx, script, w, opts.Debug); err != nil {
-		return fmt.Errorf("bootstrap script failed: %w", err)
+	steps := []struct {
+		name string
+		fn   func() error
+	}{
+		{"install nix", r.installNix},
+		{"create users", r.createUsers},
+		{"write nix.conf", r.writeNixConf},
+		{"start nix-daemon", r.startNixDaemon},
+		{"install home-manager", r.installHomeManager},
+		{"install system tools", r.installDevcellTools},
+		{"setup nix-ld", r.setupNixLd},
+		{"home-manager switch", func() error {
+			return r.homeManagerSwitch(flakeDir, "local", archSuffix)
+		}},
+		{"pin GC roots", func() error { return r.pinGCRoots(stack, modules) }},
+		{"restore ownership", r.restoreOwnership},
 	}
 
-	// Activate s6 services if compiled database exists
+	for _, s := range steps {
+		if err := s.fn(); err != nil {
+			return fmt.Errorf("%s: %w", s.name, err)
+		}
+	}
+
+	// Activate s6 services if compiled database exists.
 	if S6Compiled() {
 		fmt.Fprintf(w, "[bootstrap] activating s6 services...\n")
 		if err := activateS6(ctx, w); err != nil {
@@ -97,25 +127,40 @@ func Run(ctx context.Context, opts Options) error {
 	return nil
 }
 
-// runScript executes a shell script, streaming output to w.
-func runScript(ctx context.Context, script string, w io.Writer, debug bool) error {
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-e")
-	if debug {
-		cmd = exec.CommandContext(ctx, "/bin/sh", "-ex")
-	}
-	cmd.Stdin = strings.NewReader(script)
-	cmd.Stdout = w
-	cmd.Stderr = w
-	cmd.Env = append(os.Environ(),
-		"HOME=/opt/devcell",
-		"USER=root",
-	)
-	return cmd.Run()
-}
-
 // isLocalPath reports whether ref looks like a local filesystem path.
 func isLocalPath(ref string) bool {
 	return strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "./") || strings.HasPrefix(ref, "../")
+}
+
+// nixhomeSource describes how to reference nixhome in the generated flake.
+type nixhomeSource struct {
+	Local      bool   // true: symlink/path, flake uses path:./nixhome
+	Path       string // local path (when Local is true)
+	FlakeInput string // nix flake input URL (when Local is false)
+}
+
+// resolveNixhomeSource decides how to fetch nixhome based on the ref format
+// and available credentials. For github: refs without a GitHub token, it
+// falls back to git+https:// or the tarball URL to avoid API rate limits.
+func resolveNixhomeSource(ref, flakeDir string) nixhomeSource {
+	if isLocalPath(ref) {
+		return nixhomeSource{Local: true, Path: ref}
+	}
+
+	fr, err := nixhome.ParseFlakeRef(ref)
+	if err != nil {
+		return nixhomeSource{FlakeInput: ref}
+	}
+
+	if hasGitHubToken() {
+		return nixhomeSource{FlakeInput: fr.NixGitHub()}
+	}
+
+	return nixhomeSource{FlakeInput: fr.GitHTTPS()}
+}
+
+func hasGitHubToken() bool {
+	return os.Getenv("GITHUB_TOKEN") != "" || os.Getenv("GH_TOKEN") != ""
 }
 
 // activateS6 runs s6-svscan and s6-rc to bring up services.
