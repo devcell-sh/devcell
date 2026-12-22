@@ -30,6 +30,8 @@ Old per-workspace caches (from before unified storage):
 New unified cache:
   ~/.devcell/cache/   shared and private cache trees
 
+Use --prune to show per-tool breakdown and use each tool's native
+prune command (go clean, uv cache clean, npm cache clean, etc.).
 Use --dry-run to preview. Use --all to scan every workspace.`,
 	RunE: runCleanCache,
 }
@@ -39,6 +41,7 @@ func init() {
 	cleanCacheCmd.Flags().BoolP("yes", "y", false, "skip the confirmation prompt")
 	cleanCacheCmd.Flags().Bool("all", false, "scan every workspace, not just the current one")
 	cleanCacheCmd.Flags().String("workspace", "", "target a specific workspace (default: current)")
+	cleanCacheCmd.Flags().Bool("prune", false, "show per-tool breakdown and use native prune commands")
 	cleanCmd.AddCommand(cleanCacheCmd)
 }
 
@@ -48,8 +51,13 @@ func runCleanCache(cmd *cobra.Command, _ []string) error {
 	yes, _ := cmd.Flags().GetBool("yes")
 	all, _ := cmd.Flags().GetBool("all")
 	wsFlag, _ := cmd.Flags().GetString("workspace")
+	prune, _ := cmd.Flags().GetBool("prune")
 
-	telemetry.Track("clean_cache", map[string]any{"dry_run": dryRun, "all": all})
+	telemetry.Track("clean_cache", map[string]any{"dry_run": dryRun, "all": all, "prune": prune})
+
+	if prune {
+		return runCachePrune(dryRun, yes)
+	}
 
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -278,6 +286,63 @@ func mustCwd() string {
 		return "."
 	}
 	return cwd
+}
+
+func runCachePrune(dryRun, yes bool) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("user home: %w", err)
+	}
+	cacheDir := filepath.Join(home, ".cache", "devcell")
+
+	entries := storage.ScanCacheEntries(cacheDir)
+	if len(entries) == 0 {
+		fmt.Println("No tool caches found.")
+		return nil
+	}
+
+	fmt.Println("\n Tool caches:")
+	var totalBytes int64
+	for _, e := range entries {
+		totalBytes += e.Size
+		fmt.Printf("   %-35s %8s   (%s)\n", e.Label, ux.HumanBytes(e.Size), e.PruneCmd())
+	}
+	fmt.Printf("\n Total: %s\n", ux.HumanBytes(totalBytes))
+
+	if dryRun {
+		fmt.Printf("\n%d cache(s) found (dry run, not pruning).\n", len(entries))
+		return nil
+	}
+
+	isTTY := isatty.IsTerminal(os.Stdin.Fd())
+	if !yes && isTTY {
+		fmt.Printf("\nPrune %d cache(s), %s? [y/N] ", len(entries), ux.HumanBytes(totalBytes))
+		var answer string
+		fmt.Scanln(&answer)
+		if answer != "y" && answer != "Y" {
+			fmt.Println("Aborted.")
+			return nil
+		}
+	} else if !yes && !isTTY {
+		return fmt.Errorf("refusing to prune without --yes in non-interactive mode")
+	}
+
+	pruned := 0
+	for _, e := range entries {
+		usedTool, pruneErr := storage.PruneCache(e)
+		if pruneErr != nil {
+			fmt.Fprintf(os.Stderr, "  error pruning %s: %v\n", e.Label, pruneErr)
+			continue
+		}
+		method := "removed"
+		if usedTool {
+			method = e.Binary
+		}
+		fmt.Printf("  ✓ %s: pruned with %s (%s freed)\n", e.Label, method, ux.HumanBytes(e.Size))
+		pruned++
+	}
+	fmt.Printf("Pruned %d of %d cache(s), freed ~%s.\n", pruned, len(entries), ux.HumanBytes(totalBytes))
+	return nil
 }
 
 func dirNonEmpty(path string) bool {

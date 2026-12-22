@@ -21,8 +21,9 @@ var buildErrorPatterns = []struct {
 			Title: "No space left on device",
 			Body:  "Docker ran out of disk space during the build.",
 			Fixes: []string{
-				"docker buildx prune -af          # safe — clears build cache only",
-				"docker image prune               # run after stopping old devcell containers",
+				"devcell clean cache --prune       # prune tool caches (go, npm, uv, mise)",
+				"docker buildx prune -af           # safe — clears build cache only",
+				"docker image prune                # run after stopping old devcell containers",
 			},
 		},
 	},

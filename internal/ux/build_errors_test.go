@@ -18,6 +18,16 @@ func TestClassifyBuildOutput_NoSpace(t *testing.T) {
 	if len(hint.Fixes) == 0 {
 		t.Error("expected at least one fix suggestion")
 	}
+	hasCachePrune := false
+	for _, fix := range hint.Fixes {
+		if strings.Contains(fix, "clean cache --prune") {
+			hasCachePrune = true
+			break
+		}
+	}
+	if !hasCachePrune {
+		t.Error("no-space hint should suggest 'devcell clean cache --prune'")
+	}
 }
 
 func TestClassifyBuildOutput_FetchError(t *testing.T) {

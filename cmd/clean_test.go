@@ -45,7 +45,7 @@ func TestCleanNixCmd_RegisteredOnClean(t *testing.T) {
 }
 
 func TestCleanCacheCmd_FlagsExist(t *testing.T) {
-	for _, name := range []string{"dry-run", "yes", "all", "workspace"} {
+	for _, name := range []string{"dry-run", "yes", "all", "workspace", "prune"} {
 		if cleanCacheCmd.Flags().Lookup(name) == nil {
 			t.Errorf("clean cache must support --%s", name)
 		}
