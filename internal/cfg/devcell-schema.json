@@ -753,6 +753,20 @@
       },
       "type": "object"
     },
+    "services": {
+      "additionalProperties": false,
+      "properties": {
+        "mysql": {
+          "description": "start MariaDB 11 (MySQL 8 compatible) at boot; default: false",
+          "type": "boolean"
+        },
+        "postgres": {
+          "description": "start PostgreSQL 17 at boot; default: false",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "solitary": {
       "additionalProperties": false,
       "properties": {

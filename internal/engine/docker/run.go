@@ -271,6 +271,8 @@ func (Engine) Run(ctx context.Context, opts engine.RunOpts) error {
 		hasWireGuard:   cfg.WireguardEnabled(cellCfg),
 		hasKVMProbe:    kvmNeedsProbe,
 		hasProxy:       proxyEnabled,
+		hasPostgres:    cfg.PostgresEnabled(cellCfg),
+		hasMySQL:       cfg.MySQLEnabled(cellCfg),
 		hasGUI:         cellCfg.GUI.ResolvedEnabled(),
 		hasMCP:         binary == "claude" || binary == "codex" || binary == "opencode",
 		hasNixPackages: opts.UseFlake || cellCfg.Cell.FlakeEnabled(),

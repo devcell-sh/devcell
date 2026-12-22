@@ -1256,6 +1256,40 @@ func (s SolitarySection) ResolvedUseWorktree() bool {
 	return *s.UseWorktree
 }
 
+// ServicesSection holds [services] config for managed database services.
+// When a service is enabled, the corresponding nix module is implied
+// automatically (like [[wireguard]] implies the wireguard module).
+type ServicesSection struct {
+	Postgres *bool `toml:"postgres"` // start PostgreSQL 17 at boot; default: false
+	MySQL    *bool `toml:"mysql"`    // start MariaDB 11 (MySQL 8 compatible) at boot; default: false
+}
+
+// ResolvedPostgres returns whether PostgreSQL should start at boot: env > toml > false.
+func (s ServicesSection) ResolvedPostgres() bool {
+	if v := os.Getenv("DEVCELL_SERVICE_POSTGRES"); v == "1" {
+		return true
+	} else if v == "0" {
+		return false
+	}
+	if s.Postgres != nil {
+		return *s.Postgres
+	}
+	return false
+}
+
+// ResolvedMySQL returns whether MySQL should start at boot: env > toml > false.
+func (s ServicesSection) ResolvedMySQL() bool {
+	if v := os.Getenv("DEVCELL_SERVICE_MYSQL"); v == "1" {
+		return true
+	} else if v == "0" {
+		return false
+	}
+	if s.MySQL != nil {
+		return *s.MySQL
+	}
+	return false
+}
+
 // AgentsSection holds [agents] config for cross-agent behavior.
 type AgentsSection struct {
 	PeerMemory   *bool `toml:"peer_memory"`   // enable peer-memory MCP; nil = unset -> false
@@ -1317,6 +1351,7 @@ type CellConfig struct {
 	Network   NetworkSection `toml:"network"`
 	Storage   StorageSection  `toml:"storage"`
 	Solitary  SolitarySection `toml:"solitary"`
+	Services  ServicesSection `toml:"services"`
 	Agents    AgentsSection   `toml:"agents"`
 	Env       map[string]string
 	Mise      map[string]string `toml:"mise"` // [mise] — keys map to MISE_<UPPER_KEY> env vars
@@ -1891,6 +1926,15 @@ func Merge(global, project CellConfig) CellConfig {
 		out.Solitary.Secrets = project.Solitary.Secrets
 	}
 
+	// Services: project wins when non-nil
+	out.Services = global.Services
+	if project.Services.Postgres != nil {
+		out.Services.Postgres = project.Services.Postgres
+	}
+	if project.Services.MySQL != nil {
+		out.Services.MySQL = project.Services.MySQL
+	}
+
 	// Agents: project wins when non-nil
 	out.Agents = global.Agents
 	if project.Agents.PeerMemory != nil {
@@ -2149,6 +2193,34 @@ func NetworkProxyEnabled(c CellConfig) bool {
 // StealthEnabled reports whether stealth mode is enabled in the merged config.
 func StealthEnabled(c CellConfig) bool {
 	return c.Stealth.ResolvedEnabled()
+}
+
+// PostgresEnabled reports whether PostgreSQL is enabled, either via [services]
+// postgres = true or the "postgresql" module in [cell] modules.
+func PostgresEnabled(c CellConfig) bool {
+	if c.Services.ResolvedPostgres() {
+		return true
+	}
+	for _, m := range c.Cell.Modules {
+		if m == "postgresql" {
+			return true
+		}
+	}
+	return false
+}
+
+// MySQLEnabled reports whether MySQL is enabled, either via [services]
+// mysql = true or the "mysql" module in [cell] modules.
+func MySQLEnabled(c CellConfig) bool {
+	if c.Services.ResolvedMySQL() {
+		return true
+	}
+	for _, m := range c.Cell.Modules {
+		if m == "mysql" {
+			return true
+		}
+	}
+	return false
 }
 
 // WireguardEnabled reports whether any [[wireguard]] entry is enabled.

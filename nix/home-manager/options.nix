@@ -167,6 +167,10 @@ in
     use_worktree = opt types.bool;
     secrets = opt types.bool;
   };
+  services = {
+    postgres = opt types.bool;
+    mysql = opt types.bool;
+  };
   agents = {
     peer_memory = opt types.bool;
     shared_memory = opt types.bool;

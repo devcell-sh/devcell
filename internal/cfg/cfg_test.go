@@ -4343,3 +4343,371 @@ func TestCellSection_ResolvedBootTimeout_InvalidFallsBack(t *testing.T) {
 		t.Errorf("invalid duration should fall back to default: want %v, got %v", cfg.DefaultBootTimeout, got)
 	}
 }
+
+// --- [services] section tests ---
+
+func TestServicesSection_DefaultsFalse(t *testing.T) {
+	c := cfg.ServicesSection{}
+	if c.ResolvedPostgres() {
+		t.Error("postgres should default to false")
+	}
+	if c.ResolvedMySQL() {
+		t.Error("mysql should default to false")
+	}
+}
+
+func TestServicesSection_ExplicitTrue(t *testing.T) {
+	b := true
+	c := cfg.ServicesSection{Postgres: &b, MySQL: &b}
+	if !c.ResolvedPostgres() {
+		t.Error("postgres should be true when set")
+	}
+	if !c.ResolvedMySQL() {
+		t.Error("mysql should be true when set")
+	}
+}
+
+func TestServicesSection_ParseFromTOML(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "devcell.toml")
+	os.WriteFile(p, []byte(`
+[services]
+postgres = true
+mysql = false
+`), 0o644)
+	c, err := cfg.LoadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Services.ResolvedPostgres() {
+		t.Error("postgres should be true from TOML")
+	}
+	if c.Services.ResolvedMySQL() {
+		t.Error("mysql should be false from TOML")
+	}
+}
+
+func TestPostgresEnabled_ViaServices(t *testing.T) {
+	b := true
+	c := cfg.CellConfig{}
+	c.Services.Postgres = &b
+	if !cfg.PostgresEnabled(c) {
+		t.Error("PostgresEnabled should be true when [services] postgres = true")
+	}
+}
+
+func TestPostgresEnabled_ViaModules(t *testing.T) {
+	c := cfg.CellConfig{}
+	c.Cell.Modules = []string{"postgresql"}
+	if !cfg.PostgresEnabled(c) {
+		t.Error("PostgresEnabled should be true when postgresql is in modules")
+	}
+}
+
+func TestPostgresEnabled_Neither(t *testing.T) {
+	c := cfg.CellConfig{}
+	if cfg.PostgresEnabled(c) {
+		t.Error("PostgresEnabled should be false when neither services nor modules")
+	}
+}
+
+func TestMySQLEnabled_ViaServices(t *testing.T) {
+	b := true
+	c := cfg.CellConfig{}
+	c.Services.MySQL = &b
+	if !cfg.MySQLEnabled(c) {
+		t.Error("MySQLEnabled should be true when [services] mysql = true")
+	}
+}
+
+func TestMySQLEnabled_ViaModules(t *testing.T) {
+	c := cfg.CellConfig{}
+	c.Cell.Modules = []string{"mysql"}
+	if !cfg.MySQLEnabled(c) {
+		t.Error("MySQLEnabled should be true when mysql is in modules")
+	}
+}
+
+func TestImpliedModules_Postgres(t *testing.T) {
+	b := true
+	c := cfg.CellConfig{}
+	c.Services.Postgres = &b
+	implied := cfg.ImpliedModules(c)
+	found := false
+	for _, m := range implied {
+		if m == "postgresql" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("ImpliedModules should include postgresql when [services] postgres = true")
+	}
+}
+
+func TestImpliedModules_MySQL(t *testing.T) {
+	b := true
+	c := cfg.CellConfig{}
+	c.Services.MySQL = &b
+	implied := cfg.ImpliedModules(c)
+	found := false
+	for _, m := range implied {
+		if m == "mysql" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("ImpliedModules should include mysql when [services] mysql = true")
+	}
+}
+
+func TestMerge_ServicesProjectWins(t *testing.T) {
+	bt, bf := true, false
+	global := cfg.CellConfig{}
+	global.Services.Postgres = &bt
+	project := cfg.CellConfig{}
+	project.Services.Postgres = &bf
+	project.Services.MySQL = &bt
+	merged := cfg.Merge(global, project)
+	if merged.Services.ResolvedPostgres() {
+		t.Error("project postgres=false should override global postgres=true")
+	}
+	if !merged.Services.ResolvedMySQL() {
+		t.Error("project mysql=true should be in merged config")
+	}
+}
+
+// --- [services] + [cell].modules interaction edge cases ---
+
+// modules=["postgresql"] alone (no [services]): PostgresEnabled=true, boot panel shows step.
+func TestPostgresEnabled_ModulesOnly_NoServices(t *testing.T) {
+	c := cfg.CellConfig{}
+	c.Cell.Modules = []string{"postgresql"}
+	// [services] not set at all
+	if !cfg.PostgresEnabled(c) {
+		t.Error("modules=[postgresql] should activate PostgresEnabled even without [services]")
+	}
+	if c.Services.ResolvedPostgres() {
+		t.Error("[services].postgres should still be false (unset)")
+	}
+}
+
+// modules=["mysql"] alone (no [services]): MySQLEnabled=true, boot panel shows step.
+func TestMySQLEnabled_ModulesOnly_NoServices(t *testing.T) {
+	c := cfg.CellConfig{}
+	c.Cell.Modules = []string{"mysql"}
+	if !cfg.MySQLEnabled(c) {
+		t.Error("modules=[mysql] should activate MySQLEnabled even without [services]")
+	}
+	if c.Services.ResolvedMySQL() {
+		t.Error("[services].mysql should still be false (unset)")
+	}
+}
+
+// [services].postgres=true implies the module; modules list stays clean of duplicates.
+func TestImpliedModules_Postgres_NoDuplicateWithExplicitModule(t *testing.T) {
+	b := true
+	c := cfg.CellConfig{}
+	c.Services.Postgres = &b
+	c.Cell.Modules = []string{"postgresql"}
+	cfg.ApplyImpliedModules(&c)
+	count := 0
+	for _, m := range c.Cell.Modules {
+		if m == "postgresql" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("postgresql should appear once in modules, got %d (modules=%v)", count, c.Cell.Modules)
+	}
+}
+
+// [services].mysql=true implies the module; no duplicates.
+func TestImpliedModules_MySQL_NoDuplicateWithExplicitModule(t *testing.T) {
+	b := true
+	c := cfg.CellConfig{}
+	c.Services.MySQL = &b
+	c.Cell.Modules = []string{"mysql"}
+	cfg.ApplyImpliedModules(&c)
+	count := 0
+	for _, m := range c.Cell.Modules {
+		if m == "mysql" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("mysql should appear once in modules, got %d (modules=%v)", count, c.Cell.Modules)
+	}
+}
+
+// [services].postgres=true with empty modules: postgresql gets implied.
+func TestImpliedModules_Postgres_AddsToEmptyModules(t *testing.T) {
+	b := true
+	c := cfg.CellConfig{}
+	c.Services.Postgres = &b
+	cfg.ApplyImpliedModules(&c)
+	found := false
+	for _, m := range c.Cell.Modules {
+		if m == "postgresql" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("postgresql should be implied into empty modules, got %v", c.Cell.Modules)
+	}
+}
+
+// Both [services].postgres=false and modules=["postgresql"]: still enabled (module wins).
+func TestPostgresEnabled_ServicesFalse_ModulesPresent(t *testing.T) {
+	bf := false
+	c := cfg.CellConfig{}
+	c.Services.Postgres = &bf
+	c.Cell.Modules = []string{"postgresql"}
+	if !cfg.PostgresEnabled(c) {
+		t.Error("modules=[postgresql] should keep PostgresEnabled=true even when [services].postgres=false")
+	}
+}
+
+// Both [services].mysql=false and modules=["mysql"]: still enabled (module wins).
+func TestMySQLEnabled_ServicesFalse_ModulesPresent(t *testing.T) {
+	bf := false
+	c := cfg.CellConfig{}
+	c.Services.MySQL = &bf
+	c.Cell.Modules = []string{"mysql"}
+	if !cfg.MySQLEnabled(c) {
+		t.Error("modules=[mysql] should keep MySQLEnabled=true even when [services].mysql=false")
+	}
+}
+
+// [services].postgres=false and no modules: disabled.
+func TestPostgresEnabled_ExplicitFalse_NoModules(t *testing.T) {
+	bf := false
+	c := cfg.CellConfig{}
+	c.Services.Postgres = &bf
+	if cfg.PostgresEnabled(c) {
+		t.Error("explicit [services].postgres=false with no modules should be disabled")
+	}
+}
+
+// Neither [services] nor modules: ImpliedModules returns nothing for databases.
+func TestImpliedModules_NoServices_NoModules(t *testing.T) {
+	c := cfg.CellConfig{}
+	implied := cfg.ImpliedModules(c)
+	for _, m := range implied {
+		if m == "postgresql" || m == "mysql" {
+			t.Errorf("no database module should be implied when [services] is unset, got %q", m)
+		}
+	}
+}
+
+// Merge: global has modules=["postgresql"], project has [services].postgres=false.
+// Module still present (modules accumulate), so PostgresEnabled stays true.
+func TestMerge_GlobalModulePostgres_ProjectServicesFalse(t *testing.T) {
+	bf := false
+	global := cfg.CellConfig{}
+	global.Cell.Modules = []string{"postgresql"}
+	project := cfg.CellConfig{}
+	project.Services.Postgres = &bf
+	merged := cfg.Merge(global, project)
+	if !cfg.PostgresEnabled(merged) {
+		t.Error("global modules=[postgresql] should keep PostgresEnabled=true even with project [services].postgres=false")
+	}
+	found := false
+	for _, m := range merged.Cell.Modules {
+		if m == "postgresql" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("postgresql module from global should survive merge")
+	}
+}
+
+// Merge: global [services].postgres=true, project modules=["postgresql"].
+// Both sources active, no duplicate in modules.
+func TestMerge_GlobalServicesPostgres_ProjectModulesPostgres(t *testing.T) {
+	bt := true
+	global := cfg.CellConfig{}
+	global.Services.Postgres = &bt
+	project := cfg.CellConfig{}
+	project.Cell.Modules = []string{"postgresql"}
+	merged := cfg.Merge(global, project)
+	if !cfg.PostgresEnabled(merged) {
+		t.Error("both sources should produce PostgresEnabled=true")
+	}
+	count := 0
+	for _, m := range merged.Cell.Modules {
+		if m == "postgresql" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("postgresql should appear once after merge, got %d (modules=%v)", count, merged.Cell.Modules)
+	}
+}
+
+// TOML round-trip: [services] + [cell].modules both set for the same db.
+func TestServicesAndModules_TOML_BothSet(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "devcell.toml")
+	os.WriteFile(p, []byte(`
+[cell]
+modules = ["postgresql", "mysql"]
+
+[services]
+postgres = true
+mysql = true
+`), 0o644)
+	c, err := cfg.LoadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.PostgresEnabled(c) {
+		t.Error("postgres should be enabled via both paths")
+	}
+	if !cfg.MySQLEnabled(c) {
+		t.Error("mysql should be enabled via both paths")
+	}
+}
+
+// TOML: modules has db but [services] explicitly off.
+func TestServicesOff_ModulesOn_TOML(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "devcell.toml")
+	os.WriteFile(p, []byte(`
+[cell]
+modules = ["postgresql"]
+
+[services]
+postgres = false
+`), 0o644)
+	c, err := cfg.LoadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.PostgresEnabled(c) {
+		t.Error("modules=[postgresql] should keep PostgresEnabled=true even with [services].postgres=false")
+	}
+	if c.Services.ResolvedPostgres() {
+		t.Error("[services].postgres should resolve to false")
+	}
+}
+
+// Env override: DEVCELL_SERVICE_POSTGRES=1 overrides [services].postgres=false.
+func TestServicesSection_EnvOverride_Postgres(t *testing.T) {
+	t.Setenv("DEVCELL_SERVICE_POSTGRES", "1")
+	bf := false
+	c := cfg.ServicesSection{Postgres: &bf}
+	if !c.ResolvedPostgres() {
+		t.Error("DEVCELL_SERVICE_POSTGRES=1 should override [services].postgres=false")
+	}
+}
+
+// Env override: DEVCELL_SERVICE_MYSQL=0 overrides [services].mysql=true.
+func TestServicesSection_EnvOverride_MySQL(t *testing.T) {
+	t.Setenv("DEVCELL_SERVICE_MYSQL", "0")
+	bt := true
+	c := cfg.ServicesSection{MySQL: &bt}
+	if c.ResolvedMySQL() {
+		t.Error("DEVCELL_SERVICE_MYSQL=0 should override [services].mysql=true")
+	}
+}

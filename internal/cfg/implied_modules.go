@@ -11,6 +11,12 @@ func ImpliedModules(c CellConfig) []string {
 	if WireguardEnabled(c) {
 		out = append(out, "wireguard")
 	}
+	if c.Services.ResolvedPostgres() {
+		out = append(out, "postgresql")
+	}
+	if c.Services.ResolvedMySQL() {
+		out = append(out, "mysql")
+	}
 	return out
 }
 

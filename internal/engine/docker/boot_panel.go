@@ -65,6 +65,9 @@ func bootGroups(binary string, opts groupOpts) []ux.PanelGroup {
 	if opts.hasPostgres {
 		boot.Steps = append(boot.Steps, "Postgres")
 	}
+	if opts.hasMySQL {
+		boot.Steps = append(boot.Steps, "MySQL")
+	}
 
 	// Group 4 (conditional): Services — individual s6 desktop services.
 	var services *ux.PanelGroup
@@ -123,6 +126,7 @@ type groupOpts struct {
 	hasKVMProbe    bool
 	hasProxy       bool
 	hasPostgres    bool
+	hasMySQL       bool
 	hasNixPackages bool
 	hasMCP         bool
 	hasGUI         bool
@@ -162,6 +166,8 @@ var titles = map[string]string{
 	"opencode.ready":       "OpenCode ready",
 	"postgres.starting":    "Starting PostgreSQL",
 	"postgres.ready":       "PostgreSQL ready",
+	"mysql.starting":       "Starting MySQL",
+	"mysql.ready":          "MySQL ready",
 	"gui.starting":         "Starting GUI",
 	"gui.ready":            "GUI ready",
 	"xvfb.ready":           "Display server ready",
@@ -191,6 +197,8 @@ var titles = map[string]string{
 	"dbus-session.activating":    "Starting D-Bus session",
 	"postgres.activating":        "Starting PostgreSQL",
 	"postgres-init.activating":   "Initializing PostgreSQL",
+	"mysql.activating":           "Starting MySQL",
+	"mysql-init.activating":      "Initializing MySQL",
 
 	// .up — shown when the service finishes successfully.
 	"nix-daemon.up":      "Nix daemon ready",
@@ -211,6 +219,8 @@ var titles = map[string]string{
 	"dbus-session.up":    "D-Bus session ready",
 	"postgres.up":        "PostgreSQL ready",
 	"postgres-init.up":   "PostgreSQL initialized",
+	"mysql.up":           "MySQL ready",
+	"mysql-init.up":      "MySQL initialized",
 }
 
 func titleFor(component, state string) string {
@@ -235,6 +245,7 @@ var bootComponentStep = map[string]struct{ Group, Step string }{
 	"gemini":         {"Environment", "Agent config"},
 	"opencode":       {"Environment", "Agent config"},
 	"postgres":       {"Boot", "Postgres"},
+	"mysql":          {"Boot", "MySQL"},
 	"gui":            {"Environment", "GUI"},
 	"mcp-toggle":     {"Environment", "MCP"},
 	"xvfb":           {"Services", "Display"},
@@ -242,6 +253,10 @@ var bootComponentStep = map[string]struct{ Group, Step string }{
 	"xrdp":           {"Services", "Remote access"},
 	"pulseaudio":     {"Services", "Audio"},
 	"dbus-session":   {"Services", "D-Bus"},
+	"postgres-init":   {"Boot", "Postgres"},
+	"postgres-setup":  {"Boot", "Postgres"},
+	"mysql-init":      {"Boot", "MySQL"},
+	"mysql-setup":     {"Boot", "MySQL"},
 	// s6 service names that differ from the short sentinel names above.
 	"nix-daemon":      {"Boot", "Nix daemon"},
 	"homedir":         {"Environment", "Home"},
@@ -279,14 +294,15 @@ func ConsumeContainerEventsPanel(events <-chan ContainerEvent, panel ux.BootView
 		}
 
 		if ev.Status == "failed" {
+			msg := ev.Msg
+			if msg == "" {
+				msg = ev.Service + " failed"
+			}
 			loc, known := bootComponentStep[ev.Service]
 			if known {
-				msg := ev.Msg
-				if msg == "" {
-					msg = ev.Service + " failed"
-				}
 				panel.SetBoot(loc.Group, loc.Step, streak.Error, msg)
 			}
+			panel.WarnBoot(msg)
 			continue
 		}
 

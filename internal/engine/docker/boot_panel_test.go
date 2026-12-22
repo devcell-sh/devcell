@@ -97,6 +97,7 @@ func TestBootGroups_ConditionalSteps(t *testing.T) {
 		hasAPIKeys:     true,
 		hasWireGuard:   true,
 		hasPostgres:    true,
+		hasMySQL:       true,
 		hasNixPackages: true,
 		hasMCP:         true,
 		hasGUI:         true,
@@ -104,7 +105,7 @@ func TestBootGroups_ConditionalSteps(t *testing.T) {
 
 	want := map[string][]string{
 		"Configure":   {"Secrets", "API keys", "WireGuard"},
-		"Boot":        {"Postgres"},
+		"Boot":        {"Postgres", "MySQL"},
 		"Environment": {"Nix packages", "Agent config", "MCP", "GUI"},
 	}
 	for groupLabel, steps := range want {
@@ -141,6 +142,7 @@ func TestBootComponentStep_MapsKnownComponents(t *testing.T) {
 		"claude":         {"Environment", "Agent config"},
 		"codex":          {"Environment", "Agent config"},
 		"postgres":       {"Boot", "Postgres"},
+		"mysql":          {"Boot", "MySQL"},
 		"xvfb":           {"Services", "Display"},
 		"window-manager": {"Services", "Desktop"},
 		"xrdp":           {"Services", "Remote access"},
@@ -253,6 +255,43 @@ func TestConsumeContainerEventsPanel_FailedEvent(t *testing.T) {
 	panel := ux.NewBootPanel(groups)
 	events := make(chan ContainerEvent, 2)
 	events <- ContainerEvent{Scope: "service", Service: "postgres", Status: "failed", Msg: "pg_ctl error"}
+	events <- ContainerEvent{Scope: "system", Service: "boot", Status: "ready"}
+	close(events)
+
+	done := make(chan struct{})
+	go func() {
+		ConsumeContainerEventsPanel(events, panel)
+		close(done)
+	}()
+	<-done
+}
+
+func TestConsumeContainerEventsPanel_FailedEventSurfacesWithoutStep(t *testing.T) {
+	groups := []ux.PanelGroup{
+		{Label: "Boot", Steps: []string{"Container"}},
+	}
+	panel := ux.NewBootPanel(groups)
+	events := make(chan ContainerEvent, 2)
+	events <- ContainerEvent{Scope: "service", Service: "postgres", Status: "failed", Msg: "initdb crash"}
+	events <- ContainerEvent{Scope: "system", Service: "boot", Status: "ready"}
+	close(events)
+
+	done := make(chan bool, 1)
+	go func() {
+		done <- ConsumeContainerEventsPanel(events, panel)
+	}()
+	if ok := <-done; !ok {
+		t.Fatal("expected clean finish")
+	}
+}
+
+func TestConsumeContainerEventsPanel_MySQLFailedEvent(t *testing.T) {
+	groups := []ux.PanelGroup{
+		{Label: "Boot", Steps: []string{"MySQL"}},
+	}
+	panel := ux.NewBootPanel(groups)
+	events := make(chan ContainerEvent, 2)
+	events <- ContainerEvent{Scope: "service", Service: "mysql", Status: "failed", Msg: "mariadbd crash"}
 	events <- ContainerEvent{Scope: "system", Service: "boot", Status: "ready"}
 	close(events)
 
