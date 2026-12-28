@@ -96,6 +96,17 @@ export CGO_LDFLAGS="-L$PKG/lib"
 
 `pkg-config` works if the library provides a `.pc` file — the nix profile puts them in
 `~/.local/state/nix/profiles/profile/lib/pkgconfig/` or `share/pkgconfig/`. Set `PKG_CONFIG_PATH` accordingly if needed.
+
+## Service management (s6)
+
+All daemons and services run under s6 supervision. Use these commands to inspect and control them:
+
+- `s6-rc -a list` — list all active services
+- `s6-rc -d change <svc>` — stop a service (bring down)
+- `s6-rc -u change <svc>` — start a service (bring up)
+- `s6-svc -r /run/service/<svc>` — restart a running service
+- `s6-svstat /run/service/<svc>` — show service status (pid, uptime, state)
+- `s6-log` output is in `/var/log/s6/<svc>/` for services that have a logger
 {{- if .PeerMemory}}
 
 ## Peer agent memories

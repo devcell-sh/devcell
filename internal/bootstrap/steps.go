@@ -161,7 +161,6 @@ func (r *runner) writeNixConf() error {
 
 func (r *runner) startNixDaemon() error {
 	r.log("starting nix-daemon...")
-	os.Remove("/nix/var/nix/daemon-socket/socket")
 
 	cmd := exec.CommandContext(r.ctx, "nix-daemon")
 	cmd.Env = r.environ()

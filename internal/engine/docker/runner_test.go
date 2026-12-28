@@ -995,7 +995,14 @@ func TestArgv_GitFallbackDefaults(t *testing.T) {
 	}
 }
 
-// --- tmpfs for secrets ---
+// --- tmpfs mounts ---
+
+func TestArgv_TmpfsNixDaemonSocket(t *testing.T) {
+	argv := buildArgv(t)
+	if !hasConsecutive(argv, "--tmpfs", "/nix/var/nix/daemon-socket:uid=0,gid=0,mode=755,size=1m") {
+		t.Errorf("expected per-container tmpfs for nix daemon socket in argv: %v", argv)
+	}
+}
 
 func TestArgv_TmpfsSecretsMount(t *testing.T) {
 	argv := buildArgv(t)

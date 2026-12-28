@@ -585,6 +585,10 @@ func BuildArgv(spec RunSpec, fs FS, lookPath func(string) (string, error)) []str
 		v(wgDir + ":/home/" + c.HostUser + "/.devcell/" + c.WorkspaceName + "/.wg:ro")
 	}
 
+	// Per-container nix daemon socket — prevents multi-container conflicts on
+	// the shared /nix volume (each container's nix-daemon needs its own socket).
+	argv = append(argv, "--tmpfs", "/nix/var/nix/daemon-socket:uid=0,gid=0,mode=755,size=1m")
+
 	// In-memory secrets mount — Playwright MCP reads .secrets-playwright from here
 	argv = append(argv, "--tmpfs", "/run/secrets:mode=700,noexec,nosuid,size=1m")
 
